@@ -21,7 +21,7 @@ impl Render for FolderDrag {
             .children(previews)
             .when(count > 1, |preview| preview.child(
                 div().absolute().right(px(0.)).bottom(px(0.)).min_w(px(18.)).h(px(18.))
-                    .px(px(4.)).rounded_full().flex().items_center().justify_center()
+                    .px(px(4.)).rounded(cx.theme().radius).flex().items_center().justify_center()
                     .bg(palette.primary).text_color(palette.primary_foreground)
                     .text_size(px(11.)).shadow_sm()
                     .child(count.to_string())

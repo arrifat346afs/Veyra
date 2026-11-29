@@ -5,7 +5,7 @@ use gpui_kit::component::ActiveTheme as _;
 use std::path::PathBuf;
 use crate::windows::MainWindow;
 use super::{Selection,state::rectangle};
-pub fn item(tile: Stateful<Div>, path: PathBuf, selection: &Selection, picker: bool, cx: &mut Context<MainWindow>) -> AnyElement {
+pub fn item(tile: Stateful<Div>, path: PathBuf, selection: &Selection, picker: bool, side: usize, cx: &mut Context<MainWindow>) -> AnyElement {
     let measured_path_for_menu=path.clone();
     let geometry=selection.geometry.clone();
     let measured_path=path.clone();
@@ -20,6 +20,7 @@ pub fn item(tile: Stateful<Div>, path: PathBuf, selection: &Selection, picker: b
         .when(selected, |tile| tile.bg(color.opacity(0.22)))
         .hover(move |style| style.bg(hover_color))
         .on_mouse_down(MouseButton::Left,cx.listener(move |state,event: &MouseDownEvent,window,cx| {
+            crate::windows::split_view::activate(state, side, window, cx);
             state.focus.focus(window,cx);
             let multiple = state.picker.as_ref().is_none_or(|p| p.request.multiple);
             let previous_cursor = state.selection.cursor.clone();
@@ -47,20 +48,22 @@ pub fn item(tile: Stateful<Div>, path: PathBuf, selection: &Selection, picker: b
         // static position after the icon and label, producing incorrect hit bounds.
         .child(canvas(move |bounds,_,_| {geometry.borrow_mut().items.insert(measured_path.clone(),bounds);},|_,_,_,_| {}).absolute().inset_0().size_full())
 ;
-    if picker {tile.into_any_element()} else {crate::context_menu::attach_entry(tile, measured_path_for_menu,cx)}
+    if picker {tile.into_any_element()} else {crate::context_menu::attach_entry(tile, measured_path_for_menu,side,cx)}
 }
-pub fn area(body: AnyElement, selection: &Selection, picker: bool, cx: &mut Context<MainWindow>) -> AnyElement {
+pub fn area(body: AnyElement, selection: &Selection, picker: bool, side: usize, cx: &mut Context<MainWindow>) -> AnyElement {
     let geometry=selection.geometry.clone();
     let drag=selection.drag;
     let radius=cx.theme().radius;
     let color=cx.theme().primary;
     let area = div().id("selection-area").relative().flex_1().min_h(px(0.)).w_full().overflow_hidden()
-        .on_drop(cx.listener(|state, paths: &ExternalPaths, window, cx| {
+        .on_drop(cx.listener(move |state, paths: &ExternalPaths, window, cx| {
+            crate::windows::split_view::activate(state, side, window, cx);
             if state.picker.is_none() && !crate::context_menu::files::is_trash_location(&state.current_dir) {
                 crate::context_menu::actions::copy_paths_to(paths.paths().to_vec(), state.current_dir.clone(), state, window, cx);
             }
         }))
-        .on_mouse_down(MouseButton::Left,cx.listener(|state,event: &MouseDownEvent,window,cx| {
+        .on_mouse_down(MouseButton::Left,cx.listener(move |state,event: &MouseDownEvent,window,cx| {
+            crate::windows::split_view::activate(state, side, window, cx);
             state.focus.focus(window,cx);
             if event.modifiers.control || event.modifiers.shift { state.selection.baseline=state.selection.selected.clone(); }
             else {state.selection.baseline.clear();state.selection.selected.clear();}
@@ -85,5 +88,5 @@ pub fn area(body: AnyElement, selection: &Selection, picker: bool, cx: &mut Cont
             }
         }).absolute().inset_0().size_full())
 ;
-    if picker {area.into_any_element()} else {crate::context_menu::attach(area,cx)}
+    if picker {area.into_any_element()} else {crate::context_menu::attach(area,side,cx)}
 }

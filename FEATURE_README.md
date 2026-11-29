@@ -30,15 +30,16 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | Parent folder navigation | ✅ | Backspace shortcut. |
 | Breadcrumb navigation | ✅ | Clickable path segments. |
 | Editable path bar | ✅ | Double-click the path; type a path and use folder suggestions. |
-| Multiple tabs | ✅ | Ctrl+T opens a tab. With multiple tabs, a strip in the main pane above the toolbar lets you switch tabs, close any tab, or add one from the far right; the sidebar stays in place. Ctrl+Tab switches tabs, and Ctrl+W closes the active tab. Each tab restores its last folder. |
-| Multiple windows | ✅ | The new-window control or Ctrl+N opens an independent file-browser window at the current folder. Settings and picker windows remain available. |
+| Multiple tabs | ✅ | Ctrl+T opens a tab. With multiple tabs, a strip in the main pane above the toolbar lets you switch tabs with an animated selection indicator, close any tab, or add one from the far right; the sidebar stays in place. Ctrl+Tab switches tabs, and Ctrl+W closes the active tab. Each tab restores its last folder. |
+| Multiple windows | ✅ | The three-dot menu or Ctrl+N opens an independent file-browser window at the current folder. Folder context menus open the selected folder in a new window; settings and picker windows remain available. |
+| Application menu | ✅ | The three-dot toolbar menu lists window and tab actions, open tabs, sorting choices and direction, terminal and split view controls, undo and redo, Preferences, keyboard shortcuts, Help, and About. |
 | Restore last location | ✅ | Reopens the last visited folder when starting the application. |
 | Live directory updates | ✅ | Applies file operation results to the visible entries without resetting selection or scroll; the watcher picks up external changes and newly added items. |
 | Keyboard shortcuts | ✅ | Navigation, selection, view, file operations, hidden files, and settings shortcuts are available. See the existing README. |
 | Recent files | ✅ | Sidebar view records up to 100 files opened directly or with an application and keeps the list across launches. Missing files are omitted. |
 | Starred files | ✅ | Toggle Starred from an item’s context menu; the sidebar view persists starred files and folders across launches. |
 | Hidden files | ✅ | Toggle dotfiles with Ctrl+H or the context menu; preference is stored. |
-| Context menus | ✅ | Actions follow the target: archive extraction appears for a supported archive, folder actions for a single folder, and batch actions for multiple selected items. File and folder menus include Copy for file transfer and Copy Path for copying the filesystem path as text. Empty-space and Trash menus provide directory-level actions. |
+| Context menus | ✅ | Actions follow the target: archive extraction appears for a supported archive, new tab/window actions for a single folder and sidebar locations, and batch actions for multiple selected items. File and folder menus include Copy for file transfer and Copy Path for copying the filesystem path as text. Empty-space and Trash menus provide directory-level actions. |
 
 ## 3. Sidebar and bookmarks
 
@@ -160,6 +161,8 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Default view preferences | ✅ | Grid/list/column choice is persisted; the selected choice uses the primary button style. |
 | Icon sizing | ✅ | Adjustable and persisted. |
 | Interface density | ✅ | Spacious, Comfortable, and Compact choices in Appearance settings. |
+| Settings sidebar | ✅ | Search and page navigation use icon cards with descriptions and a selected state; an icon closes the settings window. Shapes follow the saved corner radius. |
+| Material motion and corners | ✅ | File-tab selection uses a spring indicator; settings pages fade between sections, and switches animate interaction. Appearance sliders have a filled track, narrow handle, and step buttons. Corner radius follows the saved value, including 0 for square corners. |
 | Sorting preferences | ✅ | Sort key, direction, and folders-first behavior are supported. |
 | Thumbnail preferences | ✅ | Thumbnail display can be toggled. |
 | Hidden-file visibility | ✅ | Toggle is available and persisted. |
@@ -205,8 +208,8 @@ This section tracks the requested capability list. Status reflects Veyra itself;
 
 | Feature | Status | Notes |
 |---|---|---|
-| Embedded terminal panel | ❌ | A context-menu action can open an external terminal in a folder. |
-| Dual-pane / split file browsing | ❌ | Tabs and a column view exist; there are no two independently browsable panes. |
+| Embedded terminal panel | ✅ | F4 or the application menu opens a shell panel in the current local folder, with keyboard input and scrollback. The session stays in its opening folder when browsing elsewhere. The context-menu action still opens an external terminal. |
+| Dual-pane / split file browsing | ✅ | F3 toggles two independently browsable panes in the current tab; Ctrl+F3 switches the active pane. Each pane keeps its folder, history, selection, and scroll position. Sidebar, path bar, keyboard shortcuts, and file actions target the active pane; files can be dragged between panes. Switching panes clears the search field; closing the split keeps the active pane. |
 | Git branch and modification status indicators | ❌ | Not implemented. |
 | Persistent full-text search index | 🟡 | Content search scans supported text files on demand; no persistent index is built. |
 | Quick file-type and size filtering controls | 🟡 | Search supports file-type filters; no size filter controls were found. |

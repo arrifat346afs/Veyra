@@ -1,6 +1,6 @@
-//! Numeric appearance preferences and their native slider controls.
+//! Numeric appearance preferences and their slider state.
 use gpui_kit::*;
-use gpui_kit::component::{ActiveTheme as _, slider::{Slider, SliderState, SliderEvent}};
+use gpui_kit::component::{ActiveTheme as _, slider::{SliderState, SliderEvent}};
 use crate::windows::MainWindow;
 use super::preferences::Preferences;
 const LABELS: [&str; 5] = ["Icon size", "File name size", "Window opacity", "Foreground opacity", "Corner radius"];
@@ -19,15 +19,15 @@ pub fn create(p: &Preferences, cx: &mut Context<MainWindow>) -> Vec<Entity<Slide
         slider
     }).collect()
 }
-pub fn rows(state: &MainWindow, query: &str, cx: &App) -> AnyElement {
-    let palette = cx.theme();
+pub fn rows(state: &MainWindow, query: &str, cx: &mut Context<MainWindow>) -> AnyElement {
+    let palette = cx.theme().clone();
     div().flex().flex_col().gap(px(12.)).children(state.settings_sliders.iter().enumerate().filter(|(i,_)| format!("{} {}",LABELS[*i],DESCRIPTIONS[*i]).to_lowercase().contains(query)).map(|(index,slider)| {
         let value = slider.read(cx).value().start().round() as usize;
         let label = match index {0|1|4=>format!("{value} px"),_=>format!("{value}%")};
         div().p(px(18.)).rounded(cx.theme().radius).bg(palette.muted.opacity(state.preferences.foreground_alpha())).flex().flex_col().gap(px(12.))
             .child(div().flex().justify_between().child(LABELS[index]).child(label))
             .child(div().text_size(px(12.)).text_color(palette.muted_foreground).child(DESCRIPTIONS[index]))
-            .child(Slider::new(slider).accessibility_label(LABELS[index]))
+            .child(super::material_slider::view(slider, LABELS[index], cx))
     })).into_any_element()
 }
 

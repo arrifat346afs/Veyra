@@ -32,7 +32,7 @@ pub fn row(current_dir: &std::path::Path, cx: &mut Context<MainWindow>) -> impl 
         .child(div().flex_1().flex().flex_col().justify_center().gap(px(3.))
             .child(div().w_full().flex().items_center().justify_between().child("File system")
                 .child(div().text_size(px(10.)).text_color(palette.muted_foreground).child(detail)))
-            .child(div().id("filesystem-usage-track").w_full().h(px(4.)).rounded_full().bg(palette.border.opacity(0.65))
-                .child(div().h_full().w(relative(fraction)).rounded_full().bg(palette.primary))))
+            .child(div().id("filesystem-usage-track").w_full().h(px(4.)).rounded(cx.theme().radius).bg(palette.border.opacity(0.65))
+                .child(div().h_full().w(relative(fraction)).rounded(cx.theme().radius).bg(palette.primary))))
         .context_menu(super::sidebar::sidebar_menu(destination, false, owner))
 }

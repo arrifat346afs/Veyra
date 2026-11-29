@@ -8,9 +8,11 @@ mod behaviour;
 mod devices;
 mod about;
 mod panel;
+mod sidebar;
 pub mod window;
 
 pub mod sliders;
+mod material_slider;
 
 mod toggle;
 mod choice;

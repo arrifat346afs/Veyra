@@ -33,25 +33,28 @@ fn item(
         })
 }
 
-pub fn attach(body: Stateful<Div>, cx: &mut Context<MainWindow>) -> AnyElement {
-    attach_to(body, None, cx)
+pub fn attach(body: Stateful<Div>, side: usize, cx: &mut Context<MainWindow>) -> AnyElement {
+    attach_to(body, None, side, cx)
 }
 
 pub fn attach_entry(
     body: Stateful<Div>,
     path: std::path::PathBuf,
+    side: usize,
     cx: &mut Context<MainWindow>,
 ) -> AnyElement {
-    attach_to(body, Some(path), cx)
+    attach_to(body, Some(path), side, cx)
 }
 fn attach_to(
     body: Stateful<Div>,
     path: Option<std::path::PathBuf>,
+    side: usize,
     cx: &mut Context<MainWindow>,
 ) -> AnyElement {
     let owner = cx.entity().downgrade();
     body.context_menu(move |menu, window, cx| {
         let _ = owner.update(cx, |state, cx| {
+            crate::windows::split_view::activate(state, side, window, cx);
             state.focus.focus(window, cx);
             if let Some(path) = &path {
                 if !state.selection.selected.contains(path) {
@@ -191,6 +194,15 @@ fn selection_menu(
             .item(item("TAR archive…", IconName::Archive, Command::CompressTar, tar_owner.clone()))
     });
     if one_directory {
+        let tab_path = paths[0].clone();
+        let tab_owner = owner.clone();
+        let window_path = paths[0].clone();
+        menu = menu.item(label("Open in new tab").icon(icon(IconName::Folder)).on_click(move |_, window, cx| {
+            let _ = tab_owner.update(cx, |state, cx| state.open_in_new_tab(tab_path.clone(), window, cx));
+        }));
+        menu = menu.item(label("Open in new window").icon(icon(IconName::AppWindow)).on_click(move |_, _, cx| {
+            MainWindow::open_at(window_path.clone(), cx);
+        }));
         menu = menu.item(item("Add to bookmarks", IconName::Bookmark, Command::Bookmark, owner.clone()));
         menu = menu.item(item("Set custom folder icon…", IconName::Folder, Command::SetFolderIcon, owner.clone()));
         if crate::services::folder_icons::get(&paths[0]).is_some() {

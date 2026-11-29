@@ -22,6 +22,8 @@ pub(crate) struct FileOperationProgress {
 }
 
 pub struct MainWindow {
+    pub(crate) split_view: Option<super::split_view::SplitView>,
+    pub(crate) terminal: Option<super::terminal::Terminal>,
     pub(crate) quick_preview: super::quick_preview::State,
     pub(crate) portal_settings: crate::settings::file_picker::State,
     pub(crate) picker: Option<crate::picker::Picker>,
@@ -200,7 +202,7 @@ impl MainWindow {
                 let settings_sliders = crate::settings::sliders::create(&preferences,cx);
                 let theme_watch = crate::settings::theme_watch::start(cx);
                 let directory_watch = super::directory_watch::start(cx);
-                Self { quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, selection: Default::default(), settings_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
+                Self { split_view:None, terminal:None, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, selection: Default::default(), settings_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
                     focus, current_dir: current_dir.clone(), entries, error, search, search_results:vec![], search_request:0, back_history: vec![], forward_history: vec![], tabs: super::tabs::Tabs::new(current_dir.clone()), list_view: preferences.list_view, column_view: preferences.column_view, column_paths: vec![current_dir], expanded_folders: HashMap::new(), view_menu_open:false, reverse_sort: preferences.reverse_sort, show_sidebar: preferences.show_sidebar, show_hidden: preferences.show_hidden, custom_theme_path, preferences }
             });
             // Override the component root’s opaque background so pane alpha reaches the compositor.
@@ -325,7 +327,7 @@ impl MainWindow {
         }
     }
 
-    fn remember_location(&mut self) {
+    pub(crate) fn remember_location(&mut self) {
         if self.picker.is_none() {
             self.preferences.last_location = Some(self.current_dir.clone());
             self.settings_error = self.preferences.save().err();
@@ -371,21 +373,7 @@ impl Render for MainWindow {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             self.picker.as_ref().is_none_or(|p| p.request.allows(path)) && (self.show_hidden || !name.starts_with('.')) && (if self.preferences.case_sensitive {name.to_string()} else {name.to_lowercase()}).contains(&query)
         }).cloned().collect();
-        let preserve_navigation_order = self.current_dir == crate::services::navigation::recent_location()
-            || self.current_dir == crate::services::navigation::starred_location();
-        visible.sort_by(|a,b| {
-            if preserve_navigation_order {
-                return self.entries.iter().position(|p| p == a).cmp(&self.entries.iter().position(|p| p == b));
-            }
-            let order = match self.preferences.sort_by {
-                1=>a.metadata().map(|m|m.len()).unwrap_or(0).cmp(&b.metadata().map(|m|m.len()).unwrap_or(0)),
-                2=>a.metadata().and_then(|m|m.modified()).ok().cmp(&b.metadata().and_then(|m|m.modified()).ok()),
-                3=>a.extension().cmp(&b.extension()),
-                _=>a.file_name().cmp(&b.file_name()),
-            }.then_with(|| a.file_name().cmp(&b.file_name()));
-            let order=if self.reverse_sort {order.reverse()} else {order};
-            if self.preferences.folders_first {b.is_dir().cmp(&a.is_dir()).then(order)} else {order}
-        });
+        super::split_view::sort_entries(&mut visible, &self.current_dir, &self.entries, &self.preferences, self.reverse_sort);
         let window_width = f32::from(window.viewport_size().width);
         let toolbar = topbar::topbar(self, window, cx);
         let path_bar = crate::components::path_bar::view(self, cx);
@@ -414,8 +402,21 @@ impl Render for MainWindow {
             &self.expanded_folders,
             self.thumbnail_generation,
             self.picker.is_some(),
+            self.split_view.as_ref().map_or(0, |split| split.active_side),
             cx,
         );
+        let terminal_panel = if self.terminal.is_some() { Some(super::terminal::view(self, window, cx)) } else { None };
+        let active_content = div().flex_1().min_h(px(0.)).min_w(px(0.)).flex().flex_col()
+            .child(main_content)
+            .child(div().id("directory-status").w_full().flex_shrink_0()
+                .flex().items_center().justify_between().px(px(12.)).py(px(6.))
+                .text_size(px(12.)).text_color(palette.muted_foreground)
+                .child(format!("{} items", visible.len()))
+                .children(crate::layouts::content::selection_status::summary(&self.selection.selected).map(|summary|
+                    div().px(px(10.)).py(px(4.)).rounded(cx.theme().radius).bg(palette.popover).text_color(palette.popover_foreground).child(summary))));
+        let browser = if self.split_view.is_some() {
+            super::split_view::view(self, active_content.into_any_element(), cx)
+        } else { active_content.into_any_element() };
         // A shared navigation frame overlays the continuous file background.
         let frame = crate::layouts::frame::Frame::default();
         let workspace = div().flex_1().min_h(px(0.)).min_w(px(0.)).flex().flex_col()
@@ -424,13 +425,8 @@ impl Render for MainWindow {
                 .child(frame.measure_pane())
                 .child(div().flex_1().min_h(px(0.)).min_w(px(0.)).flex().flex_col()
                     .rounded(palette.radius).overflow_hidden()
-                    .child(path_bar).child(main_content)
-                    .child(div().id("directory-status").w_full().flex_shrink_0()
-                        .flex().items_center().justify_between().px(px(12.)).py(px(6.))
-                        .text_size(px(12.)).text_color(palette.muted_foreground)
-                        .child(format!("{} items", visible.len()))
-                        .children(crate::layouts::content::selection_status::summary(&self.selection.selected).map(|summary|
-                            div().px(px(10.)).py(px(4.)).rounded(cx.theme().radius).bg(palette.popover).text_color(palette.popover_foreground).child(summary))))));
+                    .child(path_bar).child(browser)
+                    .children(terminal_panel)));
         let mut body = div().flex().size_full().min_h(px(0.)).min_w(px(0.));
         if self.show_sidebar {
             body = body.child(sidebar::sidebar(&self.current_dir, cx));

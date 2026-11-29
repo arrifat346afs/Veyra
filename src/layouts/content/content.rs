@@ -32,10 +32,11 @@ pub fn content(
     expanded_folders: &std::collections::HashMap<PathBuf, Vec<PathBuf>>,
     thumbnail_generation: u64,
     picker: bool,
+    side: usize,
     cx: &mut Context<MainWindow>,
 ) -> AnyElement {
     if column_view {
-        return columns_content(column_paths, entries, error, preferences, selection, thumbnail_generation, picker, show_hidden, search_query, crate::context_menu::files::is_trash_location(current_dir), cx);
+        return columns_content(column_paths, entries, error, preferences, selection, thumbnail_generation, picker, show_hidden, search_query, crate::context_menu::files::is_trash_location(current_dir), side, cx);
     }
     let icon_size = preferences.icon_size.clamp(48,192) as f32;
     let spacing = [20.,12.,8.,4.][preferences.density.min(3)];
@@ -72,9 +73,11 @@ pub fn content(
             .when(is_dir, |tile| tile
                 .drag_over::<crate::components::folder_drag::FolderDrag>(|style,_,_,cx| style.bg(cx.theme().primary.opacity(0.28)))
                 .on_drop(cx.listener(move |state,drag:&crate::components::folder_drag::FolderDrag,window,cx| {
+                    crate::windows::split_view::activate(state, side, window, cx);
                     crate::context_menu::actions::move_paths_to(drag.paths.clone(),drop_destination.clone(),state,window,cx);
                 }))
                 .on_drop(cx.listener(move |state,paths:&ExternalPaths,window,cx| {
+                    crate::windows::split_view::activate(state, side, window, cx);
                     crate::context_menu::actions::copy_paths_to(paths.paths().to_vec(),external_drop_destination.clone(),state,window,cx);
                 })))
             .when(list_view, |tile| tile.w_full().h_auto().flex_row().items_center().gap(px(12.)).py(px(4.)).pl(px(10. + *depth as f32 * 20.)))
@@ -95,9 +98,9 @@ pub fn content(
             .when(!list_view && !is_dir && preferences.show_sizes, |tile| tile.child(div().when(list_view, |size| size.w(px(84.)).text_right())
                 .text_color(palette.muted_foreground).text_size(px(11.0))
                 .child(format_file_size(entry))))
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| { if !(event.modifiers().control || event.modifiers().shift) && event.click_count() == 2 {if crate::context_menu::files::is_trash_location(&this.current_dir) {this.selection.selected.clear();this.selection.selected.insert(path.clone());crate::context_menu::actions::run(crate::context_menu::actions::Command::Restore,this,window,cx);} else if is_dir {this.navigate_to(path.clone(), window, cx);} else if this.picker.is_some() {crate::picker::accept(this,window,cx);} else if crate::services::archives::is_archive(&path) {this.selection.selected.clear();this.selection.selected.insert(path.clone());crate::context_menu::actions::run(crate::context_menu::actions::Command::Open,this,window,cx);} else {crate::services::navigation::record_recent(&path); cx.open_with_system(&path);}} }))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| { if !(event.modifiers().control || event.modifiers().shift) && event.click_count() == 2 {crate::windows::split_view::activate(this,side,window,cx);if crate::context_menu::files::is_trash_location(&this.current_dir) {this.selection.selected.clear();this.selection.selected.insert(path.clone());crate::context_menu::actions::run(crate::context_menu::actions::Command::Restore,this,window,cx);} else if is_dir {this.navigate_to(path.clone(), window, cx);} else if this.picker.is_some() {crate::picker::accept(this,window,cx);} else if crate::services::archives::is_archive(&path) {this.selection.selected.clear();this.selection.selected.insert(path.clone());crate::context_menu::actions::run(crate::context_menu::actions::Command::Open,this,window,cx);} else {crate::services::navigation::record_recent(&path); cx.open_with_system(&path);}} }))
         ;
-        crate::selection::item(tile, entry.clone(), selection, picker, cx)
+        crate::selection::item(tile, entry.clone(), selection, picker, side, cx)
     }).collect();
 
     let body = div().flex_1().min_h(px(0.)).min_w(px(0.)).h_full().flex().flex_col()
@@ -114,7 +117,7 @@ pub fn content(
                 div().w_full().flex().flex_wrap().content_start().gap(px(spacing)).p(px(18.0)).children(entry_tiles)
             ).h_full().into_any_element()).into_any_element()
         }).into_any_element();
-    crate::selection::area(body,selection,picker,cx)
+    crate::selection::area(body,selection,picker,side,cx)
 }
 
 fn columns_content(
@@ -128,6 +131,7 @@ fn columns_content(
     show_hidden: bool,
     query: &str,
     in_trash: bool,
+    side: usize,
     cx: &mut Context<MainWindow>,
 ) -> AnyElement {
     let palette = cx.theme().clone();
@@ -168,9 +172,11 @@ fn columns_content(
                 .when(is_dir, |row| row
                     .drag_over::<crate::components::folder_drag::FolderDrag>(|style,_,_,cx| style.bg(cx.theme().primary.opacity(0.28)))
                     .on_drop(cx.listener(move |state,drag:&crate::components::folder_drag::FolderDrag,window,cx| {
+                        crate::windows::split_view::activate(state, side, window, cx);
                         crate::context_menu::actions::move_paths_to(drag.paths.clone(),drop_destination.clone(),state,window,cx);
                     }))
                     .on_drop(cx.listener(move |state,paths:&ExternalPaths,window,cx| {
+                        crate::windows::split_view::activate(state, side, window, cx);
                         crate::context_menu::actions::copy_paths_to(paths.paths().to_vec(),external_drop_destination.clone(),state,window,cx);
                     })))
                 .child(if is_dir {
@@ -181,6 +187,7 @@ fn columns_content(
                 .child(div().flex_1().min_w(px(0.)).whitespace_normal().text_size(px(13.)).child(name))
                 .when(is_dir, |row| row.child(Icon::new(IconName::ChevronRight).size(px(14.)).text_color(palette.muted_foreground)))
                 .on_click(cx.listener(move |state,event: &ClickEvent,window,cx| {
+                    crate::windows::split_view::activate(state, side, window, cx);
                     if is_dir {
                         state.selection.selected.clear();
                         state.selection.selected.insert(path.clone());
@@ -190,7 +197,7 @@ fn columns_content(
                         cx.open_with_system(&path);
                     }
                 }));
-            crate::selection::item(row, entry, selection, picker, cx)
+            crate::selection::item(row, entry, selection, picker, side, cx)
         });
         div().id(format!("column-{column_index}")).flex_1().min_w(px(220.)).max_w(px(420.))
             .h_full().overflow_y_scroll().px(px(6.)).py(px(6.))
@@ -202,7 +209,7 @@ fn columns_content(
     } else {
         div().id("column-view").flex_1().min_h(px(0.)).min_w(px(0.)).h_full().flex().overflow_hidden().children(columns).into_any_element()
     };
-    crate::selection::area(body,selection,picker,cx)
+    crate::selection::area(body,selection,picker,side,cx)
 }
 
 /// Resolve an icon from the active Papirus theme, including user-installed overrides.
