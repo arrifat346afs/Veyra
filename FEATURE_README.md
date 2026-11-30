@@ -33,7 +33,7 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | Multiple tabs | ✅ | Ctrl+T opens a tab. With multiple tabs, a strip in the main pane above the toolbar lets you switch tabs with an animated selection indicator, close any tab, or add one from the far right; the sidebar stays in place. Ctrl+Tab switches tabs, and Ctrl+W closes the active tab. Each tab restores its last folder. |
 | Multiple windows | ✅ | The three-dot menu or Ctrl+N opens an independent file-browser window at the current folder. Folder context menus open the selected folder in a new window; settings and picker windows remain available. |
 | Application menu | ✅ | The three-dot toolbar menu lists window and tab actions, open tabs, sorting choices and direction, terminal and split view controls, undo and redo, Preferences, keyboard shortcuts, Help, and About. |
-| Restore last location | ✅ | Reopens the last visited folder when starting the application. |
+| Restore last location | ✅ | Reopens the last visited folder, or the last active split view with its left and right folders, when starting the application normally. |
 | Live directory updates | ✅ | Applies file operation results to the visible entries without resetting selection or scroll; the watcher picks up external changes and newly added items. |
 | Keyboard shortcuts | ✅ | Navigation, selection, view, file operations, hidden files, and settings shortcuts are available. See the existing README. |
 | Recent files | ✅ | Sidebar view records up to 100 files opened directly or with an application and keeps the list across launches. Missing files are omitted. |
@@ -53,8 +53,8 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | Rename bookmarks | ✅ | Rename from a bookmark's context menu; custom names persist with the bookmark. |
 | Reorder places and bookmarks | ✅ | Drag any sidebar place or bookmark to a new position; order persists across launches. |
 | Mounted drives | ✅ | GIO-mounted locations with local paths appear in the sidebar. |
-| Removable devices | 🟡 | Mounted removable volumes that GIO marks ejectable appear; device eject/unmount controls are not implemented. |
-| Network locations | 🟡 | Connected GIO network mounts with local paths appear; connecting to a server from the sidebar is not implemented. |
+| Removable devices | ✅ | GIO drives and volumes appear, including unmounted media, with mount, unmount, and safe eject actions where supported. |
+| Network locations | ✅ | Settings → Devices connects SMB, SFTP, and WebDAV servers and sets up Google Drive through rclone. Connected mounts and supported GNOME Online Accounts file volumes appear in the sidebar. |
 | Trash shortcut | ✅ | Sidebar entry opens the GIO Trash location. |
 
 ## 4. File views
@@ -117,27 +117,27 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 
 | Feature | Status | Notes |
 |---|---|---|
-| SMB shares | ❌ | No Veyra network-share browser/mount integration. |
-| SFTP connections | ❌ | Not implemented. |
+| SMB shares | ✅ | Connect to Server mounts SMB shares through GIO/GVfs. |
+| SFTP connections | ✅ | Connect to Server mounts SFTP locations through GIO/GVfs. |
 | FTP connections | ❌ | Not implemented. |
-| WebDAV | ❌ | Not implemented. |
-| Remote filesystem browsing | ❌ | Browser navigation is based on local filesystem paths. |
-| Network mounts | ❌ | No mount management. |
-| Online accounts integration | ❌ | Not implemented. |
+| WebDAV | ✅ | Connect to Server accepts `dav://` and `davs://` addresses through GIO/GVfs. |
+| Remote filesystem browsing | ✅ | GVfs FUSE paths are browsed in the existing file views when the backend provides a local path. |
+| Network mounts | ✅ | Connected GIO mounts appear in the sidebar with unmount and eject controls when supported. |
+| Online accounts integration | ✅ | Google Drive uses rclone OAuth in Settings; supported GNOME Online Accounts file volumes appear through GIO. |
 | Credential storage integration | ❌ | Not implemented. |
 
 ## 9. Devices
 
 | Feature | Status | Notes |
 |---|---|---|
-| USB drive support | ❌ | No device discovery or management. |
-| External HDD/SSD support | ❌ | No device discovery or management. |
-| Partition browsing | 🟡 | Filesystem root can be browsed if already mounted and accessible; no partition/device list. |
-| Mount and unmount | ❌ | Not implemented. |
-| Safe eject | ❌ | Not implemented. |
-| Android MTP support | ❌ | Not implemented. |
+| USB drive support | ✅ | GIO discovers volumes attached to drives, including unmounted volumes. |
+| External HDD/SSD support | ✅ | GIO discovers drives and their volumes. |
+| Partition browsing | ✅ | Volumes are listed separately and can be mounted and browsed. |
+| Mount and unmount | ✅ | Sidebar controls use GIO mount operations. |
+| Safe eject | ✅ | Sidebar eject actions use GIO and stay busy until completion. |
+| Android MTP support | ✅ | GIO MTP volumes can be mounted and browsed when the GVfs MTP backend and FUSE path are installed. |
 | Camera support | ❌ | Not implemented. |
-| Storage information | ❌ | No device capacity/free-space view. |
+| Storage information | ✅ | Mounted volumes show capacity and free space when the filesystem reports both values. |
 
 ## 10. Preview
 
@@ -167,7 +167,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Thumbnail preferences | ✅ | Thumbnail display can be toggled. |
 | Hidden-file visibility | ✅ | Toggle is available and persisted. |
 | Custom folder icons | ✅ | Choose or reset an image icon per folder from its context menu and Veyra's file picker. |
-| System light/dark theme | 🟡 | Built-in light/dark choices and custom JSON themes; automatic system-theme following is not evident. |
+| System light/dark theme | 🟡 | Built-in light/dark choices and custom JSON themes; choosing Custom reveals the JSON import directly below Theme. Automatic system-theme following is not evident. |
 | Keyboard navigation | ✅ | Selection and navigation support keyboard controls. |
 | Accessibility support | 🟡 | Some controls have labels and keyboard handling; a complete accessibility audit/support layer is not evident. |
 | Localization | ❌ | No translation/localization framework or translated strings found. |
@@ -197,19 +197,22 @@ This section tracks the requested capability list. Status reflects Veyra itself;
 
 | Feature | Status | Notes |
 |---|---|---|
-| Connect to Server dialog for SMB, SFTP, and WebDAV | ❌ | No server connection dialog. Existing GIO network mounts may appear in the sidebar. |
-| USB mount, unmount, and eject controls | ❌ | Mounted removable volumes may be listed; Veyra has no mount, unmount, or eject controls. |
-| Drive and partition discovery | ❌ | Veyra does not discover or list devices and partitions. |
-| Storage capacity and free-space display per device | 🟡 | The filesystem sidebar entry shows used-space percentage; it does not list capacity/free space per device. |
-| Android MTP device browsing | ❌ | Not implemented. |
-| Remote file copy, move, and deletion | ❌ | File operations use local filesystem paths; remote filesystem operations are not implemented. |
+| Connect to Server for SMB, SFTP, and WebDAV | ✅ | Settings → Devices contains the server-address form with username and masked password fields; GIO mounts supported addresses, then the connection appears in the sidebar. |
+| Online account drives | ✅ | Settings → Devices connects Google Drive through rclone using a user-created Google OAuth Desktop client ID and secret. Browser authorization adds a Google Drive row to the sidebar, and mounting makes it browsable; the row can remount after app restart. Other providers with a GVfs Files backend continue to use GNOME Online Accounts. Requires rclone and FUSE for Google Drive. |
+| USB mount, unmount, and eject controls | ✅ | Sidebar device menus mount unmounted volumes and unmount or eject mounted ones through GIO. |
+| Drive and partition discovery | ✅ | The GIO volume monitor lists user-accessible volumes and mounts, plus removable drives without mounted media. The internal system drive is represented by File system instead of an unmountable drive row. |
+| Storage capacity and free-space display per device | ✅ | Mounted volumes show capacity and free space when reported by GIO. |
+| Android MTP device browsing | ✅ | GIO MTP volumes use the existing file views through their GVfs FUSE paths. |
+| Remote file copy, move, and deletion | ✅ | GVfs FUSE paths use GIO for recursive copying and deletion; moves use GIO with a copy/delete fallback when a backend cannot rename. |
+
+Remote browsing and transfers require the matching GVfs protocol backend and `gvfs-fuse`. If a mount has no browsable local path, Veyra reports that limitation instead of silently opening an empty folder. Drive operations depend on what GIO reports as supported by the device.
 
 ### Medium priority
 
 | Feature | Status | Notes |
 |---|---|---|
 | Embedded terminal panel | ✅ | F4 or the application menu opens a shell panel in the current local folder, with keyboard input and scrollback. The session stays in its opening folder when browsing elsewhere. The context-menu action still opens an external terminal. |
-| Dual-pane / split file browsing | ✅ | F3 toggles two independently browsable panes in the current tab; Ctrl+F3 switches the active pane. Each pane keeps its folder, history, selection, and scroll position. Sidebar, path bar, keyboard shortcuts, and file actions target the active pane; files can be dragged between panes. Switching panes clears the search field; closing the split keeps the active pane. |
+| Dual-pane / split file browsing | ✅ | F3 toggles two independently browsable panes in the current tab; Ctrl+F3 switches the active pane. Each pane keeps its folder, history, selection, and scroll position. Sidebar, path bar, keyboard shortcuts, and file actions target the active pane; files can be dragged between panes. The active split and both folder paths return on normal launch. Switching panes clears the search field; closing the split keeps the active pane. |
 | Git branch and modification status indicators | ❌ | Not implemented. |
 | Persistent full-text search index | 🟡 | Content search scans supported text files on demand; no persistent index is built. |
 | Quick file-type and size filtering controls | 🟡 | Search supports file-type filters; no size filter controls were found. |
@@ -230,6 +233,6 @@ This section tracks the requested capability list. Status reflects Veyra itself;
 | Visual disk usage analyzer | 🟡 | The filesystem sidebar shows used-space percentage, but there is no visual analyzer of folder or disk contents. |
 | Saved searches | ❌ | Not implemented. |
 | Per-folder custom view configuration | ❌ | View preferences are not stored per folder. |
-| Session restoration for all tabs and windows | ❌ | The last location is restored, but the full tab/window session is not. |
+| Session restoration for all tabs and windows | ❌ | The last active split and its two folders are restored, but other tabs and windows are not. |
 | Automatic system theme detection | 🟡 | Light/dark choices and custom themes exist; automatic system-theme following is not implemented. |
 | Nested Nautilus script submenus | 🟡 | Scripts are listed in a submenu; nested script directories are not shown as nested menus. |

@@ -27,6 +27,12 @@ fn open_deferred(owner: WeakEntity<MainWindow>, cx: &mut App) {
         }
     }
     let search = owner.read(cx).settings_search.clone();
+    owner.update(cx, |state, _| {
+        if state.connect_dialog.take().is_some() {
+            state.place_busy = false;
+        }
+        super::google_drive::reset_form(state);
+    });
     let window_owner = owner.clone();
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::centered(size(px(WIDTH), px(HEIGHT)), cx)),

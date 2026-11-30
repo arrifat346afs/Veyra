@@ -26,6 +26,7 @@ pub struct MainWindow {
     pub(crate) terminal: Option<super::terminal::Terminal>,
     pub(crate) quick_preview: super::quick_preview::State,
     pub(crate) portal_settings: crate::settings::file_picker::State,
+    pub(crate) google_drive: crate::settings::google_drive::State,
     pub(crate) picker: Option<crate::picker::Picker>,
     pub(crate) path_bar: crate::components::path_bar::PathBar,
     pub(crate) thumbnail_generation: u64,
@@ -45,6 +46,8 @@ pub struct MainWindow {
     pub(crate) application_chooser: Option<crate::context_menu::application_chooser::Chooser>,
     pub(crate) batch_rename: Option<crate::batch_rename::BatchRename>,
     pub(crate) file_dialog: Option<crate::context_menu::dialog::Dialog>,
+    pub(crate) connect_dialog: Option<crate::places::ConnectDialog>,
+    pub(crate) place_busy: bool,
     pub(crate) properties_dialog: Option<PathBuf>,
     pub(crate) properties_image_details: bool,
     pub(crate) properties_metadata: Option<Vec<crate::properties::image_metadata::Section>>,
@@ -89,6 +92,7 @@ impl MainWindow {
     }
 
     fn open_with_location(picker_request: Option<crate::picker::Request>, start: Option<PathBuf>, cx: &mut App) {
+        let restore_split = picker_request.is_none() && start.is_none();
         cx.open_window(WindowOptions { app_id: Some("veyra".into()), window_background: WindowBackgroundAppearance::Transparent, ..WindowOptions::default() }, move |window, cx| {
             window.set_window_title(picker_request.as_ref().map(|r| r.title.as_str()).filter(|s| !s.is_empty()).unwrap_or("Veyra"));
             if picker_request.is_some() { window.on_window_should_close(cx, |_,cx| {cx.quit(); true}); }
@@ -106,6 +110,8 @@ impl MainWindow {
                 if preferences.home_start { std::env::var_os("HOME").map(PathBuf::from).unwrap_or(cwd) } else { cwd }
             });
             let current_dir = picker_request.as_ref().map(|r| r.initial_directory()).unwrap_or(current_dir);
+            let restored_split = if restore_split { preferences.last_split.as_ref().and_then(|saved| saved.restore(&current_dir)) } else { None };
+            let (current_dir, split_view) = match restored_split { Some((path, split)) => (path, Some(split)), None => (current_dir, None) };
             let (entries, error) = read_directory(&current_dir);
             let view = cx.new(|cx| {
                 let focus = cx.focus_handle();
@@ -202,7 +208,7 @@ impl MainWindow {
                 let settings_sliders = crate::settings::sliders::create(&preferences,cx);
                 let theme_watch = crate::settings::theme_watch::start(cx);
                 let directory_watch = super::directory_watch::start(cx);
-                Self { split_view:None, terminal:None, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, selection: Default::default(), settings_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
+                Self { split_view, terminal:None, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), google_drive:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, connect_dialog:None, place_busy:false, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, selection: Default::default(), settings_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
                     focus, current_dir: current_dir.clone(), entries, error, search, search_results:vec![], search_request:0, back_history: vec![], forward_history: vec![], tabs: super::tabs::Tabs::new(current_dir.clone()), list_view: preferences.list_view, column_view: preferences.column_view, column_paths: vec![current_dir], expanded_folders: HashMap::new(), view_menu_open:false, reverse_sort: preferences.reverse_sort, show_sidebar: preferences.show_sidebar, show_hidden: preferences.show_hidden, custom_theme_path, preferences }
             });
             // Override the component root’s opaque background so pane alpha reaches the compositor.
@@ -229,6 +235,8 @@ impl MainWindow {
             });
             Theme::change(if self.preferences.light_theme {gpui_kit::component::ThemeMode::Light} else {gpui_kit::component::ThemeMode::Dark},Some(window),cx);
             self.theme_error=None;
+        } else if self.preferences.custom_theme_path.trim().is_empty() {
+            self.theme_error = None;
         } else {
             self.theme_error=crate::settings::theme::apply(&self.preferences.custom_theme_path,cx).err();
         }
@@ -330,6 +338,7 @@ impl MainWindow {
     pub(crate) fn remember_location(&mut self) {
         if self.picker.is_none() {
             self.preferences.last_location = Some(self.current_dir.clone());
+            self.preferences.last_split = super::split_view::Session::capture(self);
             self.settings_error = self.preferences.save().err();
         }
     }
@@ -449,6 +458,12 @@ impl Render for MainWindow {
             }).unwrap_or_else(|| "Working…".to_owned());
             root = root.child(div().absolute().bottom(px(16.)).right(px(16.)).p(px(12.)).rounded(cx.theme().radius).bg(palette.popover).text_color(palette.popover_foreground).child(status));
         }
+        if self.place_busy && self.connect_dialog.is_none() {
+            root = root.child(div().absolute().bottom(px(16.)).right(px(16.)).p(px(12.))
+                .rounded(cx.theme().radius).bg(palette.popover).text_color(palette.popover_foreground)
+                .child("Working with device… Keep it connected."));
+        }
+        if let Some(error) = crate::settings::google_drive::error_view(self, cx) { root = root.child(error); }
         if self.file_dialog.is_some() { root = root.child(crate::context_menu::dialog::view(self,cx)); }
         if let Some(path) = self.properties_dialog.clone() { root = root.child(crate::properties::view(&path,self,cx)); }
         if self.batch_rename.is_some() { root = root.child(crate::batch_rename::view(self,cx)); }

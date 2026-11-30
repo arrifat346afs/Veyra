@@ -35,6 +35,7 @@ impl MainWindow {
         if let Some(mut split) = self.tabs.take_split() {
             split.restore_active(self);
             self.split_view = Some(split);
+            self.remember_location();
         }
     }
 

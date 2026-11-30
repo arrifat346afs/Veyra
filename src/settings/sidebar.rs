@@ -11,7 +11,7 @@ const PAGES: [Page; 5] = [
     Page { title: "General", description: "Views, sorting, startup", icon: IconName::LayoutGrid },
     Page { title: "Appearance", description: "Theme, sizes, corners", icon: IconName::Palette },
     Page { title: "Behaviour", description: "Thumbnails and search", icon: IconName::Settings },
-    Page { title: "Devices", description: "Drives and media", icon: IconName::HardDrive },
+    Page { title: "Devices", description: "Drives and connections", icon: IconName::HardDrive },
     Page { title: "About", description: "App details, shortcuts", icon: IconName::Info },
 ];
 

@@ -1,6 +1,6 @@
 //! File-manager actions collected behind the toolbar's three-dot menu.
 use gpui_kit::*;
-use gpui_kit::component::{ActiveTheme as _, Sizable, button::{Button, ButtonVariants}, menu::{DropdownMenu, PopupMenuItem}};
+use gpui_kit::component::{ActiveTheme as _, Icon, button::{Button, ButtonCustomVariant, ButtonVariants}, menu::{DropdownMenu, PopupMenuItem}};
 use gpui_kit_assets::IconName;
 use crate::windows::MainWindow;
 
@@ -13,6 +13,10 @@ fn row(label: &'static str, shortcut: &'static str) -> PopupMenuItem {
 }
 
 pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
+    let palette = cx.theme().clone();
+    let button_alpha = (state.preferences.foreground_alpha().clamp(0., 1.) * 1.5).min(1.);
+    let button_color = palette.muted.opacity(button_alpha);
+    let hover_color = palette.list_hover.opacity((button_alpha + 0.10).min(1.));
     let owner = cx.entity().downgrade();
     let current_dir = state.current_dir.clone();
     let tabs: Vec<_> = state.tabs.locations().iter().enumerate().map(|(index, path)| {
@@ -28,8 +32,14 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
     let split_open = state.split_view.is_some();
     let picker_open = state.picker.is_some();
 
-    Button::new("app-menu").icon(IconName::EllipsisVertical).secondary()
-        .with_size(px(38.)).accessibility_label("Main menu").tooltip("Main menu")
+    Button::new("app-menu").custom(ButtonCustomVariant::new(cx)
+        .color(button_color).foreground(palette.foreground).hover(hover_color).active(hover_color))
+        .size(px(38.)).rounded(palette.radius)
+        .bg(button_color)
+        .border_1().border_color(palette.border.opacity(button_alpha * 0.35))
+        .text_color(palette.foreground)
+        .child(Icon::new(IconName::EllipsisVertical).size(px(16.)))
+        .accessibility_label("Main menu").tooltip("Main menu")
         .dropdown_menu(move |menu, window, cx| {
             let new_tab_owner = owner.clone();
             let tabs_owner = owner.clone();

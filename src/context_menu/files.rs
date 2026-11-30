@@ -139,9 +139,10 @@ pub fn paste_resolving(
                 }
             }
         }
-        let result = if link { std::os::unix::fs::symlink(source, &target) } else { copy(source, &target) };
+        let result = if link { std::os::unix::fs::symlink(source, &target) }
+            else if crate::places::is_remote_path(&target) { copy(source, &target) }
+            else { copy_staged(source, &target) };
         if let Err(error) = result {
-            let _ = delete(std::slice::from_ref(&target));
             for created in &receipt.created { let _ = delete(std::slice::from_ref(created)); }
             let _ = restore_originals(&receipt.replaced);
             return Err(error);
@@ -215,6 +216,9 @@ pub fn keep_both_name(directory: &Path, name: &std::ffi::OsStr) -> PathBuf {
 }
 
 fn copy(source: &Path, target: &Path) -> io::Result<()> {
+    if crate::places::is_remote_path(source) || crate::places::is_remote_path(target) {
+        return copy_gio(&gio::File::for_path(source), &gio::File::for_path(target));
+    }
     let metadata = source.symlink_metadata()?;
     if metadata.file_type().is_symlink() {
         std::os::unix::fs::symlink(fs::read_link(source)?, target)
@@ -239,6 +243,42 @@ fn copy(source: &Path, target: &Path) -> io::Result<()> {
     } else {
         Err(io::Error::other("Cannot copy this type of file"))
     }
+}
+
+fn gio_error(error: gio::glib::Error) -> io::Error { io::Error::other(error.to_string()) }
+
+fn copy_gio(source: &gio::File, target: &gio::File) -> io::Result<()> {
+    use gio::prelude::*;
+    if source.query_file_type(gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS, None::<&gio::Cancellable>) == gio::FileType::Directory {
+        target.make_directory(None::<&gio::Cancellable>).map_err(gio_error)?;
+        let entries = source.enumerate_children("standard::name", gio::FileQueryInfoFlags::NONE, None::<&gio::Cancellable>).map_err(gio_error)?;
+        while let Some(info) = entries.next_file(None::<&gio::Cancellable>).map_err(gio_error)? {
+            let name = info.name();
+            copy_gio(&source.child(&name), &target.child(&name))?;
+        }
+        Ok(())
+    } else {
+        source.copy(target, gio::FileCopyFlags::NOFOLLOW_SYMLINKS, None::<&gio::Cancellable>, None).map_err(gio_error)
+    }
+}
+
+fn delete_gio(file: &gio::File) -> io::Result<()> {
+    use gio::prelude::*;
+    if file.query_file_type(gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS, None::<&gio::Cancellable>) == gio::FileType::Directory {
+        let entries = file.enumerate_children("standard::name", gio::FileQueryInfoFlags::NONE, None::<&gio::Cancellable>).map_err(gio_error)?;
+        while let Some(info) = entries.next_file(None::<&gio::Cancellable>).map_err(gio_error)? {
+            delete_gio(&file.child(&info.name()))?;
+        }
+    }
+    file.delete(None::<&gio::Cancellable>).map_err(gio_error)
+}
+
+fn copy_staged(source: &Path, target: &Path) -> io::Result<()> {
+    let parent = target.parent().ok_or_else(|| io::Error::other("Destination has no parent"))?;
+    let staging = tempfile::Builder::new().prefix(".veyra-copy-").tempdir_in(parent)?;
+    let staged = staging.path().join(target.file_name().ok_or_else(|| io::Error::other("Destination has no name"))?);
+    copy(source, &staged)?;
+    rename(&staged, target)
 }
 
 /// Names stay within the chosen folder; absolute paths and traversal are rejected.
@@ -283,6 +323,8 @@ pub fn rename(source: &Path, target: &Path) -> io::Result<()> {
         source.to_path_buf()
     } else { source.canonicalize().unwrap_or_else(|_| source.to_path_buf()) };
     let icon_target = target.to_path_buf();
+    let source_path = source.to_path_buf();
+    let target_path = target.to_path_buf();
     let source = CString::new(source.as_os_str().as_bytes())?;
     let target = CString::new(target.as_os_str().as_bytes())?;
     // Both C strings remain alive for the call; paths are relative to AT_FDCWD.
@@ -301,7 +343,24 @@ pub fn rename(source: &Path, target: &Path) -> io::Result<()> {
         }
         Ok(())
     } else {
-        Err(io::Error::last_os_error())
+        let error = io::Error::last_os_error();
+        if crate::places::is_remote_path(&source_path) || crate::places::is_remote_path(&target_path) {
+            use gio::prelude::*;
+            let source_file = gio::File::for_path(&source_path);
+            let target_file = gio::File::for_path(&target_path);
+            if source_file.move_(&target_file, gio::FileCopyFlags::NONE, None::<&gio::Cancellable>, None).is_err() {
+                if target_file.has_prefix(&source_file)
+                    && source_file.query_file_type(gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS, None::<&gio::Cancellable>) == gio::FileType::Directory {
+                    return Err(io::Error::other("Cannot move a folder inside itself"));
+                }
+                copy_gio(&source_file, &target_file)?;
+                delete_gio(&source_file)?;
+            }
+            if let Err(error) = crate::services::folder_icons::relocate(&icon_source, &icon_target) {
+                eprintln!("Could not update custom folder icon location: {error}");
+            }
+            Ok(())
+        } else { Err(error) }
     }
 }
 #[cfg(test)]
@@ -337,11 +396,11 @@ pub fn delete(paths: &[PathBuf]) -> io::Result<()> {
 pub fn delete_with_progress(paths: &[PathBuf], progress: &mut dyn FnMut(usize, usize, &Path)) -> io::Result<()> {
     for (index, path) in paths.iter().enumerate() {
         progress(index, paths.len(), path);
-        let metadata = path.symlink_metadata()?;
-        if metadata.is_dir() {
-            fs::remove_dir_all(path)?;
-        } else {
-            fs::remove_file(path)?;
+        if crate::places::is_remote_path(path) { delete_gio(&gio::File::for_path(path))?; }
+        else {
+            let metadata = path.symlink_metadata()?;
+            if metadata.is_dir() { fs::remove_dir_all(path)?; }
+            else { fs::remove_file(path)?; }
         }
         progress(index + 1, paths.len(), path);
     }
@@ -448,7 +507,8 @@ fn move_exact(source: &Path, destination: &Path) -> io::Result<()> {
             let icon_source = if source.symlink_metadata().is_ok_and(|metadata| metadata.file_type().is_symlink()) {
                 source.to_path_buf()
             } else { source.canonicalize().unwrap_or_else(|_| source.to_path_buf()) };
-            copy(source, destination)?;
+            if crate::places::is_remote_path(destination) { copy(source, destination)?; }
+            else { copy_staged(source, destination)?; }
             delete(&[source.to_path_buf()])?;
             if let Err(error) = crate::services::folder_icons::relocate(&icon_source, destination) {
                 eprintln!("Could not update custom folder icon location: {error}");
@@ -689,5 +749,37 @@ mod tests {
         );
         delete(&[source, destination.join("link")]).unwrap();
         assert_eq!(fs::read_to_string(target.join("keep.txt")).unwrap(), "keep");
+    }
+
+    #[test]
+    fn staged_copy_keeps_existing_destination_and_cleans_up() {
+        let temp = Directory::new();
+        let source = temp.0.join("source.txt");
+        let target = temp.0.join("target.txt");
+        fs::write(&source, "new").unwrap();
+        fs::write(&target, "existing").unwrap();
+        assert!(copy_staged(&source, &target).is_err());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "existing");
+        fs::remove_file(&target).unwrap();
+        copy_staged(&source, &target).unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap(), "new");
+        assert_eq!(fs::read_dir(&temp.0).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn gio_copy_and_delete_handle_nested_directories() {
+        let temp = Directory::new();
+        let source = temp.0.join("source");
+        let target = temp.0.join("target");
+        fs::create_dir_all(source.join("nested")).unwrap();
+        fs::write(source.join("nested/file.txt"), "content").unwrap();
+        let source_file = gio::File::for_path(&source);
+        let target_file = gio::File::for_path(&target);
+        copy_gio(&source_file, &target_file).unwrap();
+        assert_eq!(fs::read_to_string(target.join("nested/file.txt")).unwrap(), "content");
+        assert!(copy_gio(&source_file, &target_file).is_err());
+        delete_gio(&target_file).unwrap();
+        assert!(!target.exists());
+        assert_eq!(fs::read_to_string(source.join("nested/file.txt")).unwrap(), "content");
     }
 }

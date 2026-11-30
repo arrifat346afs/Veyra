@@ -7,6 +7,7 @@ use std::{
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
+use serde::{Deserialize, Serialize};
 
 use super::{MainWindow, main_window::read_directory};
 
@@ -41,6 +42,72 @@ pub(crate) struct SplitView {
     pub(crate) inactive: Pane,
     pub(crate) active_side: usize,
     pub(crate) stored_active: Option<Pane>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Session {
+    left: PathBuf,
+    right: PathBuf,
+    active_side: usize,
+}
+
+impl Session {
+    pub(crate) fn capture(state: &MainWindow) -> Option<Self> {
+        let split = state.split_view.as_ref()?;
+        let (left, right) = if split.active_side == 0 {
+            (&state.current_dir, &split.inactive.current_dir)
+        } else {
+            (&split.inactive.current_dir, &state.current_dir)
+        };
+        Some(Self {
+            left: left.clone(),
+            right: right.clone(),
+            active_side: split.active_side,
+        })
+    }
+
+    pub(crate) fn restore(&self, fallback: &Path) -> Option<(PathBuf, SplitView)> {
+        if self.active_side > 1 {
+            return None;
+        }
+        let left_valid = restorable(&self.left);
+        let right_valid = restorable(&self.right);
+        let replacement = if left_valid {
+            &self.left
+        } else if right_valid {
+            &self.right
+        } else if restorable(fallback) {
+            fallback
+        } else {
+            return None;
+        };
+        let left = if left_valid { &self.left } else { replacement };
+        let right = if right_valid {
+            &self.right
+        } else {
+            replacement
+        };
+        let (active, inactive) = if self.active_side == 0 {
+            (left, right)
+        } else {
+            (right, left)
+        };
+        Some((
+            active.to_path_buf(),
+            SplitView {
+                inactive: Pane::new(inactive.to_path_buf()),
+                active_side: self.active_side,
+                stored_active: None,
+            },
+        ))
+    }
+}
+
+fn restorable(path: &Path) -> bool {
+    path.is_dir()
+        || path == crate::services::navigation::recent_location()
+        || path == crate::services::navigation::starred_location()
+        || crate::context_menu::files::is_trash_location(path)
 }
 
 impl SplitView {
@@ -258,6 +325,7 @@ pub(crate) fn toggle(state: &mut MainWindow, window: &mut Window, cx: &mut Conte
         });
     }
     state.focus.focus(window, cx);
+    state.remember_location();
     cx.notify();
 }
 
@@ -315,6 +383,7 @@ pub(crate) fn close_pane(
     }
     state.split_view = None;
     state.focus.focus(window, cx);
+    state.remember_location();
     cx.notify();
 }
 
@@ -406,7 +475,7 @@ pub(crate) fn pane_header(
 
 #[cfg(test)]
 mod tests {
-    use super::{Pane, sort_entries};
+    use super::{Pane, Session, sort_entries};
     use crate::settings::preferences::Preferences;
 
     #[test]
@@ -436,5 +505,50 @@ mod tests {
             true,
         );
         assert_eq!(visible[0], folder.path().join("z-file"));
+    }
+
+    #[test]
+    fn saved_split_restores_both_sides_and_active_side() {
+        let left = tempfile::tempdir().unwrap();
+        let right = tempfile::tempdir().unwrap();
+        let mut preferences = Preferences::default();
+        preferences.last_split = Some(Session {
+            left: left.path().to_path_buf(),
+            right: right.path().to_path_buf(),
+            active_side: 1,
+        });
+        let loaded: Preferences =
+            serde_json::from_str(&serde_json::to_string(&preferences).unwrap()).unwrap();
+        let (active, split) = loaded.last_split.unwrap().restore(left.path()).unwrap();
+        assert_eq!(active, right.path());
+        assert_eq!(split.inactive.current_dir, left.path());
+        assert_eq!(split.active_side, 1);
+        assert!(
+            serde_json::from_str::<Preferences>("{}")
+                .unwrap()
+                .last_split
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn missing_saved_side_falls_back_to_existing_folder() {
+        let right = tempfile::tempdir().unwrap();
+        let saved = Session {
+            left: right.path().join("missing"),
+            right: right.path().to_path_buf(),
+            active_side: 0,
+        };
+        let (active, split) = saved.restore(right.path()).unwrap();
+        assert_eq!(active, right.path());
+        assert_eq!(split.inactive.current_dir, right.path());
+        assert!(
+            Session {
+                active_side: 2,
+                ..saved
+            }
+            .restore(right.path())
+            .is_none()
+        );
     }
 }

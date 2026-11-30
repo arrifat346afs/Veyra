@@ -25,19 +25,7 @@ pub const WIDTH: f32 = 270.;
 pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoElement {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
     let saved_bookmarks = bookmarks::get_bookmarks();
-    let mounted_locations: Vec<_> = {
-        use gio::prelude::*;
-        gio::VolumeMonitor::get().mounts().into_iter().filter_map(|mount| {
-            let root = mount.root();
-            let path = root.path()?;
-            if path == Path::new("/") || path == home { return None; }
-            let uri = root.uri().to_string();
-            let label = if !uri.starts_with("file://") { format!("Network: {}", mount.name()) }
-                else if mount.can_eject() { format!("Removable: {}", mount.name()) }
-                else { format!("Drive: {}", mount.name()) };
-            Some((label, path))
-        }).collect()
-    };
+    let mounted_locations = crate::places::discover();
     // Copy the semantic palette before attaching listeners, so the complete
     // sidebar follows the active theme without embedding color values here.
     let palette = cx.theme().clone();
@@ -53,8 +41,13 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
         ("place:videos".into(), "Videos".into(), location_row("Videos", IconName::Clapperboard, home.join("Videos"), current_dir, cx).into_any_element()),
         ("place:file-system".into(), "File system".into(), super::filesystem::row(current_dir, cx).into_any_element()),
     ];
-    for (label, path) in mounted_locations {
-        places.push((format!("mount:{}", path.display()), label.clone(), location_row_owned(label, path, current_dir, cx).into_any_element()));
+    for place in mounted_locations {
+        let key = crate::places::place_key(&place);
+        let label = crate::places::place_name(&place);
+        places.push((key, label, crate::places::place_row(place, current_dir, cx)));
+    }
+    if let Some(place) = crate::settings::google_drive::sidebar_place(current_dir, cx) {
+        places.push(place);
     }
     places.push(("place:trash".into(), "Trash".into(), location_row("Trash", IconName::Trash, PathBuf::from(crate::context_menu::files::TRASH_URI), current_dir, cx).into_any_element()));
     for bookmark in saved_bookmarks {
@@ -64,7 +57,7 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
     }
     let places = super::ordering::rows(places, cx);
 
-    div().id("bookmark-drop-target").w(px(WIDTH)).flex_shrink_0().h_full().flex().flex_col().gap(px(4.0))
+    div().id("bookmark-drop-target").w(px(WIDTH)).flex_shrink_0().h_full().flex().flex_col().gap(px(4.0)).overflow_y_scroll()
         .px(px(12.0)).py(px(12.0))
         .drag_over::<crate::components::folder_drag::FolderDrag>(|style, _, _, cx| {
             style.bg(cx.theme().primary.opacity(0.12))
@@ -74,9 +67,8 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
                 crate::context_menu::actions::bookmark(&drag.paths[0], state, window, cx);
             }
         }))
-        .child(div().px(px(14.0)).h(px(38.)).flex().items_center().justify_between()
-            .text_size(px(13.)).text_color(palette.link).child("Places")
-            .child(div().text_size(px(10.)).text_color(palette.muted_foreground).child("Drag to reorder")))
+        .child(div().px(px(14.0)).h(px(38.)).flex().items_center()
+            .text_size(px(13.)).text_color(palette.link).child("Places"))
         .children(places)
 }
 
@@ -113,23 +105,6 @@ fn bookmark_row(bookmark: bookmarks::Bookmark, current_dir: &Path, cx: &mut Cont
                 cx.notify();
             })))
         .context_menu(sidebar_menu(bookmark.path, true, cx.entity().downgrade()))
-}
-
-fn location_row_owned(label: String, path: PathBuf, current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoElement {
-    let external_drop_destination = path.clone();
-    let selected = current_dir == path;
-    let palette = cx.theme().clone();
-    let foreground = palette.foreground;
-    let menu_path = path.clone();
-    div().id(format!("mount-{}", path.display())).h(px(42.0)).flex_shrink_0().w_full().flex().items_center()
-        .gap(px(12.0)).px(px(14.0)).rounded(cx.theme().radius).text_color(foreground).cursor_pointer()
-        .when(selected, |row| row.bg(palette.primary.opacity(0.22)))
-        .hover(|style| style.bg(if selected {palette.primary.opacity(0.28)} else {palette.primary.opacity(0.14)}))
-        .on_click(cx.listener(move |this, _, window, cx| this.navigate_to(path.clone(), window, cx)))
-        .on_drop(cx.listener(move |state, paths: &ExternalPaths, window, cx| crate::context_menu::actions::copy_paths_to(paths.paths().to_vec(), external_drop_destination.clone(), state, window, cx)))
-        .child(div().w(px(20.0)).text_color(palette.primary).child(Icon::new(IconName::HardDrive).size(px(18.0))))
-        .child(div().text_ellipsis().child(label))
-        .context_menu(sidebar_menu(menu_path, false, cx.entity().downgrade()))
 }
 
 /// Render one built-in location with a shared shape and navigation behavior.

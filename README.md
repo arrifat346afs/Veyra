@@ -35,6 +35,11 @@ status are maintained in [FEATURE_README.md](FEATURE_README.md).
 - GLib/GIO development libraries (`glib2` on Arch, `libglib2.0-dev` on Debian/Ubuntu)
   for installed application discovery and launching
 - `gio` (GLib utilities) for desktop trash support
+- GVfs with FUSE and the desired SMB, SFTP, WebDAV, or MTP backend for remote
+  browsing and file transfers; UDisks2 for removable drive discovery and mounting
+- For Google Drive in Settings → Devices: `rclone`, FUSE, and a Google OAuth
+  Desktop client ID and secret with the Drive API enabled. GNOME Online Accounts
+  and the matching GVfs backend remain available for other online file providers.
 - FFmpeg, Poppler (`poppler` on Arch, `poppler-utils` on Debian/Ubuntu), and
   librsvg (`librsvg` on Arch, `librsvg2-bin` on Debian/Ubuntu) for video, PDF,
   and SVG thumbnails
