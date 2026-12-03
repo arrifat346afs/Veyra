@@ -41,6 +41,10 @@ pub struct Place {
     capacity: Option<(u64, u64)>,
 }
 
+impl Place {
+    pub fn path(&self) -> Option<&Path> { self.path.as_deref() }
+}
+
 fn volume_key(volume: &gio::Volume) -> String {
     volume
         .uuid()

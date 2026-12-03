@@ -32,6 +32,7 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | Editable path bar | ✅ | Double-click the path; type a path and use folder suggestions. |
 | Multiple tabs | ✅ | Ctrl+T opens a tab. With multiple tabs, a strip in the main pane above the toolbar lets you switch tabs with an animated selection indicator, close any tab, or add one from the far right; the sidebar stays in place. Ctrl+Tab switches tabs, and Ctrl+W closes the active tab. Each tab restores its last folder. |
 | Multiple windows | ✅ | The three-dot menu or Ctrl+N opens an independent file-browser window at the current folder. Folder context menus open the selected folder in a new window; settings and picker windows remain available. |
+| File picker selection | ✅ | Picker windows use the shared sidebar, highlight the nearest parent place for nested folders, give grid filenames room to wrap, offer a file-type dropdown, and accept double-clicked files in column view. Right-clicking a file or empty space opens picker actions, including New folder, Show hidden files, and Reload. A plain click narrows a multi-selection. Switching to a single-extension save filter updates matching file names. |
 | Application menu | ✅ | The three-dot toolbar menu lists window and tab actions, open tabs, sorting choices and direction, terminal and split view controls, undo and redo, Preferences, keyboard shortcuts, Help, and About. |
 | Restore last location | ✅ | Reopens the last visited folder, or the last active split view with its left and right folders, when starting the application normally. |
 | Live directory updates | ✅ | Applies file operation results to the visible entries without resetting selection or scroll; the watcher picks up external changes and newly added items. |
@@ -99,7 +100,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Owner and group | ✅ | User and group names are shown, with numeric IDs when names cannot be resolved. |
 | File permissions | ✅ | Unix mode bits are displayed and owner, group and other read/write/execute bits can be toggled. |
 | Executable permission | ✅ | Executability is displayed and controlled through the execute permission toggles. |
-| Default application selection | ✅ | Set Default Application or the Open with “Always use for this file type” switch updates the system MIME association. |
+| Default application selection | ✅ | Set Default Application or the Open with “Always use for this file type” switch updates the system MIME association; Enter, double-click, context-menu Open, and quick-preview Open use that GIO default. |
 | Filesystem information | ✅ | Filesystem type appears in Properties; the File system sidebar entry shows a used-space percentage and progress bar. |
 
 ## 7. Archives
@@ -110,7 +111,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Create ZIP archives | ✅ | Creates recursive ZIP archives with file and folder structure preserved. |
 | Create TAR archives | ✅ | Creates uncompressed TAR archives with file and folder structure preserved. |
 | Extract archives | ✅ | Extracts ZIP and TAR variants directly; common additional formats use installed 7z or bsdtar backends. |
-| Select extraction destination | ✅ | Extract to… and opening an archive prompt for a new destination-folder path; existing folders are never overwritten. |
+| Select extraction destination | ✅ | Extract to… prompts for a new destination-folder path; existing folders are never overwritten. Opening an archive uses its default application. |
 | Additional archive formats through backends | ✅ | Supports common 7z, RAR, CAB, ISO, CPIO, AR, DEB, RPM, JAR, and compressed formats when installed 7z or bsdtar supports them. |
 
 ## 8. Network

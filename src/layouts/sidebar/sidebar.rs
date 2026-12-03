@@ -17,6 +17,10 @@ use crate::{services::bookmarks, windows::MainWindow};
 
 pub const WIDTH: f32 = 270.;
 
+fn highlighted_path<'a>(current: &'a Path, destinations: &[PathBuf]) -> &'a Path {
+    current.ancestors().find(|path| destinations.iter().any(|destination| destination == *path)).unwrap_or(current)
+}
+
 /// Build the complete sidebar for the current window state.
 ///
 /// Built-in places are derived from the user's home directory. Bookmarks come
@@ -26,34 +30,41 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
     let saved_bookmarks = bookmarks::get_bookmarks();
     let mounted_locations = crate::places::discover();
+    let mut destinations = vec![PathBuf::from("/"), home.clone(),
+        crate::services::navigation::recent_location(), crate::services::navigation::starred_location(),
+        PathBuf::from(crate::context_menu::files::TRASH_URI), crate::settings::google_drive::mount_path()];
+    destinations.extend(["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"].map(|name| home.join(name)));
+    destinations.extend(saved_bookmarks.iter().map(|bookmark| bookmark.path.clone()));
+    destinations.extend(mounted_locations.iter().filter_map(|place| place.path().map(Path::to_path_buf)));
+    let highlighted = highlighted_path(current_dir, &destinations);
     // Copy the semantic palette before attaching listeners, so the complete
     // sidebar follows the active theme without embedding color values here.
     let palette = cx.theme().clone();
     let mut places = vec![
-        ("place:recent".into(), "Recent".into(), location_row("Recent", IconName::Clock3, crate::services::navigation::recent_location(), current_dir, cx).into_any_element()),
-        ("place:starred".into(), "Starred".into(), location_row("Starred", IconName::Star, crate::services::navigation::starred_location(), current_dir, cx).into_any_element()),
-        ("place:home".into(), "Home".into(), location_row("Home", IconName::House, home.clone(), current_dir, cx).into_any_element()),
-        ("place:desktop".into(), "Desktop".into(), location_row("Desktop", IconName::PanelsTopLeft, home.join("Desktop"), current_dir, cx).into_any_element()),
-        ("place:documents".into(), "Documents".into(), location_row("Documents", IconName::Files, home.join("Documents"), current_dir, cx).into_any_element()),
-        ("place:downloads".into(), "Downloads".into(), location_row("Downloads", IconName::Download, home.join("Downloads"), current_dir, cx).into_any_element()),
-        ("place:pictures".into(), "Pictures".into(), location_row("Pictures", IconName::Image, home.join("Pictures"), current_dir, cx).into_any_element()),
-        ("place:music".into(), "Music".into(), location_row("Music", IconName::Music, home.join("Music"), current_dir, cx).into_any_element()),
-        ("place:videos".into(), "Videos".into(), location_row("Videos", IconName::Clapperboard, home.join("Videos"), current_dir, cx).into_any_element()),
-        ("place:file-system".into(), "File system".into(), super::filesystem::row(current_dir, cx).into_any_element()),
+        ("place:recent".into(), "Recent".into(), location_row("Recent", IconName::Clock3, crate::services::navigation::recent_location(), highlighted, cx).into_any_element()),
+        ("place:starred".into(), "Starred".into(), location_row("Starred", IconName::Star, crate::services::navigation::starred_location(), highlighted, cx).into_any_element()),
+        ("place:home".into(), "Home".into(), location_row("Home", IconName::House, home.clone(), highlighted, cx).into_any_element()),
+        ("place:desktop".into(), "Desktop".into(), location_row("Desktop", IconName::PanelsTopLeft, home.join("Desktop"), highlighted, cx).into_any_element()),
+        ("place:documents".into(), "Documents".into(), location_row("Documents", IconName::Files, home.join("Documents"), highlighted, cx).into_any_element()),
+        ("place:downloads".into(), "Downloads".into(), location_row("Downloads", IconName::Download, home.join("Downloads"), highlighted, cx).into_any_element()),
+        ("place:pictures".into(), "Pictures".into(), location_row("Pictures", IconName::Image, home.join("Pictures"), highlighted, cx).into_any_element()),
+        ("place:music".into(), "Music".into(), location_row("Music", IconName::Music, home.join("Music"), highlighted, cx).into_any_element()),
+        ("place:videos".into(), "Videos".into(), location_row("Videos", IconName::Clapperboard, home.join("Videos"), highlighted, cx).into_any_element()),
+        ("place:file-system".into(), "File system".into(), super::filesystem::row(highlighted, cx).into_any_element()),
     ];
     for place in mounted_locations {
         let key = crate::places::place_key(&place);
         let label = crate::places::place_name(&place);
-        places.push((key, label, crate::places::place_row(place, current_dir, cx)));
+        places.push((key, label, crate::places::place_row(place, highlighted, cx)));
     }
-    if let Some(place) = crate::settings::google_drive::sidebar_place(current_dir, cx) {
+    if let Some(place) = crate::settings::google_drive::sidebar_place(highlighted, cx) {
         places.push(place);
     }
-    places.push(("place:trash".into(), "Trash".into(), location_row("Trash", IconName::Trash, PathBuf::from(crate::context_menu::files::TRASH_URI), current_dir, cx).into_any_element()));
+    places.push(("place:trash".into(), "Trash".into(), location_row("Trash", IconName::Trash, PathBuf::from(crate::context_menu::files::TRASH_URI), highlighted, cx).into_any_element()));
     for bookmark in saved_bookmarks {
         let key = format!("bookmark:{}", bookmark.path.display());
         let label = bookmark.name.clone();
-        places.push((key, label, bookmark_row(bookmark, current_dir, cx).into_any_element()));
+        places.push((key, label, bookmark_row(bookmark, highlighted, cx).into_any_element()));
     }
     let places = super::ordering::rows(places, cx);
 
@@ -70,6 +81,19 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
         .child(div().px(px(14.0)).h(px(38.)).flex().items_center()
             .text_size(px(13.)).text_color(palette.link).child("Places"))
         .children(places)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::highlighted_path;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn nested_folder_highlights_nearest_sidebar_place() {
+        let places = vec![PathBuf::from("/"), PathBuf::from("/home/user"), PathBuf::from("/home/user/Pictures")];
+        assert_eq!(highlighted_path(Path::new("/home/user/Pictures/2026"), &places), Path::new("/home/user/Pictures"));
+        assert_eq!(highlighted_path(Path::new("/home/user/CSV"), &places), Path::new("/home/user"));
+    }
 }
 
 fn bookmark_row(bookmark: bookmarks::Bookmark, current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoElement {

@@ -98,6 +98,14 @@ pub fn launch(id: &str, paths: &[PathBuf]) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+pub fn open_default(path: &Path) -> Result<(), String> {
+    let file = gio::File::for_path(path);
+    let app = file.query_default_handler(None::<&gio::Cancellable>)
+        .map_err(|error| error.to_string())?;
+    app.launch(&[file], None::<&gio::AppLaunchContext>)
+        .map_err(|error| error.to_string())
+}
+
 pub fn set_default_for(path: &Path, id: &str) -> Result<(), String> {
     let content_type = gio::File::for_path(path).query_info("standard::content-type", gio::FileQueryInfoFlags::NONE, None::<&gio::Cancellable>)
         .map_err(|error| error.to_string())?.content_type().map(|value| value.to_string())

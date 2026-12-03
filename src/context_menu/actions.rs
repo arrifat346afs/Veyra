@@ -64,7 +64,7 @@ pub fn run(
         match command {
             Command::Open => {crate::picker::accept(state,window,cx); return;}
             Command::SelectAll if !picker.request.multiple => return,
-            Command::SelectAll | Command::Reload | Command::Hidden | Command::Bookmark | Command::ToggleStar | Command::Preview => {}
+            Command::SelectAll | Command::Reload | Command::Hidden | Command::NewFolder | Command::Bookmark | Command::ToggleStar | Command::Preview => {}
             _ => return,
         }
     }
@@ -302,12 +302,12 @@ pub fn run(
             let paths = targets(state);
             if paths.len() == 1 && paths[0].is_dir() {
                 state.navigate_to(paths[0].clone(), window, cx);
-            } else if paths.len() == 1 && crate::services::archives::is_archive(&paths[0]) {
-                extract_archive_dialog(state, paths[0].clone(), window, cx);
             } else {
                 for path in paths {
                     crate::services::navigation::record_recent(&path);
-                    cx.open_with_system(&path);
+                    if let Err(error) = crate::services::applications::open_default(&path) {
+                        message(state, "Could not open file", error, window, cx);
+                    }
                 }
             }
         }

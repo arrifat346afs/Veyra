@@ -1,6 +1,8 @@
 //! File chooser shared by the standalone picker and the desktop portal backend.
 pub mod portal;
+mod context_menu;
 mod view;
+pub use context_menu::{attach as attach_context_menu, attach_entry as attach_entry_context_menu};
 pub use view::{accept, footer, handle_key};
 
 use serde::{Deserialize, Serialize};

@@ -35,10 +35,20 @@ fn installed_apps_filter_by_type_and_launch_without_changing_defaults() {
         while !output.exists() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(20));
         }
-        let arguments: Vec<PathBuf> = serde_json::from_slice(&fs::read(output).unwrap()).unwrap();
+        let arguments: Vec<PathBuf> = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
         assert_eq!(arguments, paths);
-        assert_eq!(fs::read(defaults).unwrap(), original);
+        assert_eq!(fs::read(&defaults).unwrap(), original);
         assert!(launch("veyra-not-installed.desktop", &paths).is_err());
+        fs::remove_file(&output).unwrap();
+        set_default_for(&paths[0], &recorder.id).unwrap();
+        assert!(String::from_utf8(fs::read(&defaults).unwrap()).unwrap().contains("text/plain=veyra-recorder.desktop"));
+        open_default(&paths[0]).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !output.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let arguments: Vec<PathBuf> = serde_json::from_slice(&fs::read(output).unwrap()).unwrap();
+        assert_eq!(arguments, vec![paths[0].clone()]);
         return;
     }
     let root = std::env::temp_dir().join(format!("veyra-applications-test-{}", std::process::id()));

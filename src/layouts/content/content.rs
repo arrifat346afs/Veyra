@@ -60,7 +60,7 @@ pub fn content(
         drag_paths.sort();
         let appimage = entry.extension().and_then(|ext| ext.to_str())
             .is_some_and(|ext| ext.eq_ignore_ascii_case("appimage"));
-        let tile = div().id(format!("entry-{}", entry.display())).w(px(icon_size+52.)).h_auto()
+        let tile = div().id(format!("entry-{}", entry.display())).w(px(icon_size + if picker { 120. } else { 52. })).h_auto()
             .flex().flex_col().items_center().justify_start().gap(px(8.0)).p(px(10.0))
             .rounded(cx.theme().radius).text_color(palette.foreground)
             .on_drag(
@@ -92,13 +92,13 @@ pub fn content(
             })
             .child(div()
                 .when(list_view, |label| label.flex_1().min_w(px(0.)).text_left())
-                .when(!list_view, |label| label.w_full().text_center())
+                .when(!list_view, |label| label.w_full().min_w(px(0.)).text_center())
                 .whitespace_normal().text_size(px(preferences.filename_size.clamp(10,24) as f32)).child(name))
             .when(list_view && !preferences.metadata_columns.is_empty(), |tile| tile.child(super::metadata_columns::cells(entry, &preferences.metadata_columns, cx)))
             .when(!list_view && !is_dir && preferences.show_sizes, |tile| tile.child(div().when(list_view, |size| size.w(px(84.)).text_right())
                 .text_color(palette.muted_foreground).text_size(px(11.0))
                 .child(format_file_size(entry))))
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| { if !(event.modifiers().control || event.modifiers().shift) && event.click_count() == 2 {crate::windows::split_view::activate(this,side,window,cx);if crate::context_menu::files::is_trash_location(&this.current_dir) {this.selection.selected.clear();this.selection.selected.insert(path.clone());crate::context_menu::actions::run(crate::context_menu::actions::Command::Restore,this,window,cx);} else if is_dir {this.navigate_to(path.clone(), window, cx);} else if this.picker.is_some() {crate::picker::accept(this,window,cx);} else if crate::services::archives::is_archive(&path) {this.selection.selected.clear();this.selection.selected.insert(path.clone());crate::context_menu::actions::run(crate::context_menu::actions::Command::Open,this,window,cx);} else {crate::services::navigation::record_recent(&path); cx.open_with_system(&path);}} }))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| { if !(event.modifiers().control || event.modifiers().shift) && event.click_count() == 2 {crate::windows::split_view::activate(this,side,window,cx);if crate::context_menu::files::is_trash_location(&this.current_dir) {this.selection.selected.clear();this.selection.selected.insert(path.clone());crate::context_menu::actions::run(crate::context_menu::actions::Command::Restore,this,window,cx);} else if is_dir {this.navigate_to(path.clone(), window, cx);} else if this.picker.is_some() {crate::picker::accept(this,window,cx);} else if crate::services::archives::is_archive(&path) {this.selection.selected.clear();this.selection.selected.insert(path.clone());crate::context_menu::actions::run(crate::context_menu::actions::Command::Open,this,window,cx);} else {crate::services::navigation::record_recent(&path); if let Err(error) = crate::services::applications::open_default(&path) {crate::context_menu::actions::message(this,"Could not open file",error,window,cx);}}} }))
         ;
         crate::selection::item(tile, entry.clone(), selection, picker, side, cx)
     }).collect();
@@ -192,9 +192,15 @@ fn columns_content(
                         state.selection.selected.clear();
                         state.selection.selected.insert(path.clone());
                         state.open_column(path.clone(),column_index,window,cx);
-                    } else if event.click_count() == 2 {
-                        crate::services::navigation::record_recent(&path);
-                        cx.open_with_system(&path);
+                    } else if event.click_count() == 2 && !(event.modifiers().control || event.modifiers().shift) {
+                        if state.picker.is_some() {
+                            crate::picker::accept(state, window, cx);
+                        } else {
+                            crate::services::navigation::record_recent(&path);
+                            if let Err(error) = crate::services::applications::open_default(&path) {
+                                crate::context_menu::actions::message(state, "Could not open file", error, window, cx);
+                            }
+                        }
                     }
                 }));
             crate::selection::item(row, entry, selection, picker, side, cx)

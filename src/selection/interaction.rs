@@ -32,7 +32,7 @@ pub fn item(tile: Stateful<Div>, path: PathBuf, selection: &Selection, picker: b
             } else if multiple && event.modifiers.control {
                 state.selection.anchor = Some(path.clone());
                 if !state.selection.selected.insert(path.clone()) {state.selection.selected.remove(&path);}
-            } else if !selected {
+            } else if !selected || (picker && state.selection.selected.len() > 1) {
                 state.selection.anchor = Some(path.clone());
                 state.selection.selected.clear();state.selection.selected.insert(path.clone());
             }
@@ -48,7 +48,7 @@ pub fn item(tile: Stateful<Div>, path: PathBuf, selection: &Selection, picker: b
         // static position after the icon and label, producing incorrect hit bounds.
         .child(canvas(move |bounds,_,_| {geometry.borrow_mut().items.insert(measured_path.clone(),bounds);},|_,_,_,_| {}).absolute().inset_0().size_full())
 ;
-    if picker {tile.into_any_element()} else {crate::context_menu::attach_entry(tile, measured_path_for_menu,side,cx)}
+    if picker {crate::picker::attach_entry_context_menu(tile, measured_path_for_menu,cx)} else {crate::context_menu::attach_entry(tile, measured_path_for_menu,side,cx)}
 }
 pub fn area(body: AnyElement, selection: &Selection, picker: bool, side: usize, cx: &mut Context<MainWindow>) -> AnyElement {
     let geometry=selection.geometry.clone();
@@ -88,5 +88,5 @@ pub fn area(body: AnyElement, selection: &Selection, picker: bool, side: usize, 
             }
         }).absolute().inset_0().size_full())
 ;
-    if picker {area.into_any_element()} else {crate::context_menu::attach(area,side,cx)}
+    if picker {crate::picker::attach_context_menu(area,cx)} else {crate::context_menu::attach(area,side,cx)}
 }

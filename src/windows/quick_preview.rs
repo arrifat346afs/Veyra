@@ -206,7 +206,7 @@ impl Render for QuickPreview {
             div().flex_1().flex().flex_col().items_center().justify_center().gap(px(16.))
                 .child(div().text_size(px(15.)).text_color(palette.muted_foreground).child(description.clone()))
                 .child(preview_button("preview-play-audio", cx).label("Play audio")
-                    .on_click(move |_, _, cx| cx.open_with_system(&play_path)))
+                    .on_click(move |_, _, _| { if let Err(error) = crate::services::applications::open_default(&play_path) { eprintln!("Could not open file: {error}"); } }))
                 .into_any_element()
         } else if let Some(image) = &self.page_image {
             let width = (f32::from(window.viewport_size().width) - 40.).max(200.);
@@ -333,12 +333,12 @@ impl Render for QuickPreview {
                     .child(
                         preview_button("open-preview-original", cx)
                             .label("Open file")
-                            .on_click(move |_, _, cx| cx.open_with_system(&path)),
+                            .on_click(move |_, _, _| { if let Err(error) = crate::services::applications::open_default(&path) { eprintln!("Could not open file: {error}"); } }),
                     )
                     .when(matches!(self.content.as_ref(), Some(Content::Video { .. })), |header| {
                         let play_path = self.path.clone();
                         header.child(preview_button("preview-play-video", cx).label("Play video")
-                            .on_click(move |_, _, cx| cx.open_with_system(&play_path)))
+                            .on_click(move |_, _, _| { if let Err(error) = crate::services::applications::open_default(&play_path) { eprintln!("Could not open file: {error}"); } }))
                     })
                     .child(
                         preview_button("close-preview", cx)

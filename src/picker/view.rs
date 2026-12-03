@@ -1,9 +1,57 @@
-use super::finish;
+use super::{Filter, Request, finish};
 use crate::windows::MainWindow;
 use gpui_kit::{
-    component::{ActiveTheme as _, Disableable, button::*, input::Input},
+    component::{ActiveTheme as _, Disableable, button::*, input::Input, menu::{DropdownMenu, PopupMenuItem}},
     *,
 };
+
+fn filter_extension(filter: &Filter) -> Option<&str> {
+    let [(0, pattern)] = filter.1.as_slice() else { return None; };
+    let extension = pattern.strip_prefix("*.")?;
+    (!extension.is_empty() && extension.chars().all(|ch| ch.is_ascii_alphanumeric()))
+        .then_some(extension)
+}
+
+fn name_for_filter(name: &str, previous: &Filter, next: &Filter) -> Option<String> {
+    let extension = filter_extension(next)?;
+    if name.is_empty() { return None; }
+    let stem = match name.rsplit_once('.') {
+        Some((stem, current)) if previous.1.iter().any(|(kind, pattern)| *kind == 0 && pattern.strip_prefix("*.").is_some_and(|old| current.eq_ignore_ascii_case(old))) => stem,
+        Some(_) => return None,
+        None => name,
+    };
+    Some(format!("{stem}.{extension}"))
+}
+
+fn filter_control(request: &Request, cx: &mut Context<MainWindow>) -> Option<AnyElement> {
+    let (name, _) = request.filters.get(request.filter_index)?;
+    let filters: Vec<_> = request.filters.iter().map(|(label, _)| label.clone()).collect();
+    let selected = request.filter_index;
+    let owner = cx.entity().downgrade();
+    Some(Button::new("picker-filter")
+        .label(format!("File type: {name} ▾"))
+        .dropdown_menu(move |mut menu, _, _| {
+            for (index, label) in filters.iter().enumerate() {
+                let owner = owner.clone();
+                menu = menu.item(PopupMenuItem::new(label.clone()).checked(index == selected)
+                    .on_click(move |_, window, cx| {
+                        let _ = owner.update(cx, |state, cx| {
+                            let picker = state.picker.as_mut().unwrap();
+                            if picker.request.save {
+                                let name = picker.filename.read(cx).value().to_string();
+                                if let Some(updated) = name_for_filter(&name, &picker.request.filters[picker.request.filter_index], &picker.request.filters[index]) {
+                                    picker.filename.update(cx, |input, cx| input.set_value(updated, window, cx));
+                                }
+                            }
+                            picker.request.filter_index = index;
+                            picker.error = None;
+                            cx.notify();
+                        });
+                    }));
+            }
+            menu
+        }).into_any_element())
+}
 
 pub fn accept(state: &mut MainWindow, window: &mut Window, cx: &mut Context<MainWindow>) {
     let Some(picker) = &state.picker else {
@@ -102,26 +150,14 @@ pub fn footer(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
                 .items_center()
                 .gap(px(8.))
                 .child("File name")
-                .child(Input::new(&picker.filename)),
+                .child(div().flex_1().min_w(px(0.)).child(Input::new(&picker.filename))),
         );
     }
     if let Some(error) = &picker.error {
         footer = footer.child(div().text_color(cx.theme().danger).child(error.clone()));
     }
     let mut options = div().flex().flex_wrap().gap(px(8.));
-    if let Some((name, _)) = request.filters.get(request.filter_index) {
-        options = options.child(
-            Button::new("picker-filter")
-                .label(format!("File type: {name}"))
-                .on_click(cx.listener(|state, _, _, cx| {
-                    let picker = state.picker.as_mut().unwrap();
-                    picker.request.filter_index =
-                        (picker.request.filter_index + 1) % picker.request.filters.len();
-                    picker.error = None;
-                    cx.notify();
-                })),
-        );
-    }
+    options = options.children(filter_control(request, cx));
     for (index, (_, name, values, value)) in request.choices.iter().enumerate() {
         let display = values
             .iter()
@@ -181,4 +217,23 @@ pub fn footer(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
                 ),
         )
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::name_for_filter;
+
+    #[test]
+    fn save_filter_changes_only_known_extensions() {
+        let png = ("PNG".into(), vec![(0, "*.png".into())]);
+        let jpg = ("JPEG".into(), vec![(0, "*.jpg".into())]);
+        let images = ("Images".into(), vec![(0, "*.png".into()), (0, "*.jpg".into())]);
+        let all = ("All files".into(), vec![(0, "*".into())]);
+        assert_eq!(name_for_filter("photo.png", &png, &jpg), Some("photo.jpg".into()));
+        assert_eq!(name_for_filter("photo.jpg", &images, &png), Some("photo.png".into()));
+        assert_eq!(name_for_filter("photo", &png, &jpg), Some("photo.jpg".into()));
+        assert_eq!(name_for_filter("photo.webp", &png, &jpg), None);
+        assert_eq!(name_for_filter("photo.png", &png, &all), None);
+    }
+
 }
