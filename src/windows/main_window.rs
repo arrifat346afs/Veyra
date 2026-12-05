@@ -211,6 +211,9 @@ impl MainWindow {
                 Self { split_view, terminal:None, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), google_drive:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, connect_dialog:None, place_busy:false, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, selection: Default::default(), settings_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
                     focus, current_dir: current_dir.clone(), entries, error, search, search_results:vec![], search_request:0, back_history: vec![], forward_history: vec![], tabs: super::tabs::Tabs::new(current_dir.clone()), list_view: preferences.list_view, column_view: preferences.column_view, column_paths: vec![current_dir], expanded_folders: HashMap::new(), view_menu_open:false, reverse_sort: preferences.reverse_sort, show_sidebar: preferences.show_sidebar, show_hidden: preferences.show_hidden, custom_theme_path, preferences }
             });
+            if view.read(cx).picker.is_none() {
+                view.update(cx, |state, cx| crate::settings::file_picker::run(state, crate::services::portal_setup::Action::Refresh, cx));
+            }
             // Override the component root’s opaque background so pane alpha reaches the compositor.
             cx.new(|cx| gpui_kit::base::Root::new(view,window,cx).bg(rgba(0x00000000)))
         }).expect("Failed to open main window");

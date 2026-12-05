@@ -65,6 +65,35 @@ fn enable_disable_restores_existing_preference_and_keeps_other_portals() {
     assert_eq!(fs::read_to_string(&path).unwrap(), original);
 }
 #[test]
+fn reenable_after_disable_uses_retained_binary_and_current_preference() {
+    let fixture = Fixture::new();
+    let env = &fixture.env;
+    let path = env.target_config();
+    fixture.write(&path, &format!("[preferred]\n{KEY}=gtk;\n"));
+    install(env).unwrap();
+    uninstall(env).unwrap();
+    fixture.write(&path, &format!("[preferred]\n{KEY}=kde;\n"));
+    install(env).unwrap();
+    assert_eq!(config::value(&fs::read_to_string(&path).unwrap(), KEY).unwrap(), "veyra;kde;");
+    uninstall(env).unwrap();
+    assert_eq!(config::value(&fs::read_to_string(path).unwrap(), KEY).unwrap(), "kde;");
+}
+
+#[test]
+fn refresh_updates_enabled_picker_binary_only_when_source_changes() {
+    let fixture = Fixture::new();
+    let env = &fixture.env;
+    install(env).unwrap();
+    assert!(!refresh_binary(env).unwrap());
+    fs::write(&env.executable, b"fixture executablE").unwrap();
+    assert!(refresh_binary(env).unwrap());
+    assert_eq!(fs::read(env.binary()).unwrap(), b"fixture executablE");
+    assert!(!refresh_binary(env).unwrap());
+    uninstall(env).unwrap();
+    fs::write(&env.executable, b"another version").unwrap();
+    assert!(!refresh_binary(env).unwrap());
+}
+#[test]
 fn fresh_configuration_inherits_desktop_defaults_and_is_removed_on_disable() {
     let fixture = Fixture::new();
     let env = &fixture.env;

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     fs,
-    io::Write,
+    io::{Read, Write},
     os::unix::{ffi::OsStringExt, fs::PermissionsExt},
     path::{Path, PathBuf},
     process::Command,
@@ -199,13 +199,13 @@ pub struct Report {
     pub current_backend: String,
     pub unavailable: Option<String>,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Snapshot {
     path: PathBuf,
     before: Option<String>,
     installed: String,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Installation {
     config: Snapshot,
     portal: Snapshot,
@@ -316,14 +316,60 @@ fn restore(snapshot: &Snapshot, config: bool) -> Result<bool, String> {
     Ok(true)
 }
 
+fn copy_binary(env: &Environment, target: &Path) -> Result<(), String> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let parent = target.parent().ok_or("Missing installation folder")?;
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let temporary = parent.join(format!(".veyra-install-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    let result = (|| -> std::io::Result<()> {
+        let mut source = fs::File::open(&env.executable)?;
+        let mut output = fs::OpenOptions::new().create_new(true).write(true).open(&temporary)?;
+        std::io::copy(&mut source, &mut output)?;
+        output.set_permissions(fs::Permissions::from_mode(0o755))?;
+        output.sync_all()?;
+        fs::rename(&temporary, target)
+    })();
+    if result.is_err() { let _ = fs::remove_file(&temporary); }
+    result.map_err(|e| e.to_string())
+}
+
+fn refresh_binary(env: &Environment) -> Result<bool, String> {
+    let Some(state) = read_installation(env)?.filter(|state| state.enabled) else { return Ok(false) };
+    refuse_symlink(&state.binary)?;
+    let mut source = fs::File::open(&env.executable).map_err(|e| e.to_string())?;
+    let mut installed = match fs::File::open(&state.binary) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            copy_binary(env, &state.binary)?;
+            return Ok(true);
+        }
+        Err(error) => return Err(error.to_string()),
+    };
+    if source.metadata().map_err(|e| e.to_string())?.len() != installed.metadata().map_err(|e| e.to_string())?.len() {
+        copy_binary(env, &state.binary)?;
+        return Ok(true);
+    }
+    let mut left = [0; 8192];
+    let mut right = [0; 8192];
+    loop {
+        let source_len = source.read(&mut left).map_err(|e| e.to_string())?;
+        installed.read_exact(&mut right[..source_len]).map_err(|e| e.to_string())?;
+        if left[..source_len] != right[..source_len] {
+            copy_binary(env, &state.binary)?;
+            return Ok(true);
+        }
+        if source_len == 0 { return Ok(false); }
+    }
+}
+
 fn install(env: &Environment) -> Result<(), String> {
     if env.managed_dir.is_some() {
         return Err("The desktop portal list is managed by your system.".into());
     }
     let previous = read_installation(env)?;
-    let previous = previous.filter(|state| state.enabled);
-    let path = previous
-        .as_ref()
+    let active = previous.as_ref().filter(|state| state.enabled);
+    let path = active
         .map(|s| s.config.path.clone())
         .unwrap_or_else(|| env.target_config());
     let current = read_optional(&path)?;
@@ -348,7 +394,7 @@ fn install(env: &Environment) -> Result<(), String> {
         }
     );
     let config_text = config::set_line(&source, Some(&line));
-    let mut state = if let Some(mut previous) = previous {
+    let mut state = if let Some(mut previous) = previous.as_ref().filter(|state| state.enabled).cloned() {
         previous.config.installed = config_text;
         previous.service.installed = env.service_text()?;
         previous.pending_restart = true;
@@ -371,36 +417,19 @@ fn install(env: &Environment) -> Result<(), String> {
                 installed: env.service_text()?,
             },
             binary: env.binary(),
-            binary_created: !env.binary().exists(),
+            binary_created: previous.as_ref().is_some_and(|state| state.binary_created) || !env.binary().exists(),
             pending_restart: true,
             enabled: true,
         }
     };
     refuse_symlink(&state.binary)?;
-    if !state.binary_created && read_installation(env)?.is_none() {
+    if !state.binary_created && previous.is_none() {
         return Err("The file picker installation folder already contains a binary. Choose another installation or remove it first.".into());
     }
     // Save recovery information before changing any desktop configuration.
     save_installation(env, &state)?;
     let result = (|| {
-        let parent = state.binary.parent().unwrap();
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        let temporary = parent.join(format!(".veyra-install-{}", std::process::id()));
-        let copy_result = (|| -> std::io::Result<()> {
-            let mut source = fs::File::open(&env.executable)?;
-            let mut target = fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(&temporary)?;
-            std::io::copy(&mut source, &mut target)?;
-            target.set_permissions(fs::Permissions::from_mode(0o755))?;
-            target.sync_all()?;
-            fs::rename(&temporary, &state.binary)
-        })();
-        if copy_result.is_err() {
-            let _ = fs::remove_file(&temporary);
-        }
-        copy_result.map_err(|e| e.to_string())?;
+        copy_binary(env, &state.binary)?;
         atomic_write(&state.portal.path, state.portal.installed.as_bytes(), 0o644)?;
         atomic_write(
             &state.service.path,
@@ -535,7 +564,12 @@ pub fn perform(action: Action) -> Result<(Report, Option<String>), String> {
     }
     let mut message = None;
     match action {
-        Action::Refresh => {}
+        Action::Refresh => {
+            if refresh_binary(&env)? {
+                atomic_write(&env.pending_file(), b"restart required\n", 0o600)?;
+                message = Some("Updated Veyra file picker. Restart the portal service to use the new version.".into());
+            }
+        }
         Action::Enable => {
             install(&env)?;
             atomic_write(&env.pending_file(), b"restart required\n", 0o600)?;
@@ -557,7 +591,17 @@ pub fn perform(action: Action) -> Result<(Report, Option<String>), String> {
             );
         }
         Action::Restart => {
+            let backend_pid = bus.get_connection_unix_process_id(BUS.try_into().unwrap()).ok();
             restart(frontend_pid)?;
+            if let Some(pid) = backend_pid {
+                let command = fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+                if command.split(|byte| *byte == 0).any(|arg| arg == b"--portal") {
+                    if unsafe { libc::kill(pid as i32, libc::SIGTERM) } != 0 {
+                        let error = std::io::Error::last_os_error();
+                        if error.raw_os_error() != Some(libc::ESRCH) { return Err(error.to_string()); }
+                    }
+                }
+            }
             remove(&env.pending_file())?;
             if let Some(mut state) = read_installation(&env)? {
                 state.pending_restart = false;
