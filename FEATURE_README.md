@@ -180,7 +180,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Nautilus scripts | 🟡 | Executable scripts in `~/.local/share/nautilus/scripts` appear in a Scripts submenu; nested script folders are not yet grouped into nested menus. |
 | Extension API | ❌ | No Veyra extension API. |
 | Custom context-menu actions | ✅ | Executable user scripts in `~/.local/share/nautilus/scripts` appear in a Scripts submenu and receive selected paths as arguments plus Nautilus-compatible environment variables. |
-| Open in Terminal integration | ✅ | Context menu launches the available terminal command in the selected folder. |
+| Open in Terminal integration | ✅ | Context menu launches an available external terminal in the selected local folder, including Kitty, GNOME Terminal, and Konsole when the XDG launchers are unavailable. |
 | Third-party Git integrations | ❌ | No Git status/actions integration. |
 | Application integrations | 🟡 | Opens files with system applications; Open with can optionally save the chosen app as the default handler for a single file's type. Includes an XDG Desktop Portal file chooser backend; no general application extension system. |
 

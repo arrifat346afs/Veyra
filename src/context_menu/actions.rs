@@ -6,7 +6,7 @@ use super::{
 };
 use crate::windows::MainWindow;
 use gpui_kit::*;
-use std::path::PathBuf;
+use std::{io, path::{Path, PathBuf}, process::{Child, Command as ProcessCommand}};
 #[derive(Clone, Copy)]
 pub enum Command {
     Bookmark,
@@ -53,6 +53,20 @@ fn targets(state: &MainWindow) -> Vec<PathBuf> {
     } else {
         paths
     }
+}
+
+fn spawn_terminal(directory: &Path, commands: &[&str]) -> io::Result<Child> {
+    if !directory.is_dir() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} is not a local folder", directory.display())));
+    }
+    for command in commands {
+        match ProcessCommand::new(command).current_dir(directory).spawn() {
+            Ok(child) => return Ok(child),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::new(io::ErrorKind::NotFound, "No terminal application was found"))
 }
 pub fn run(
     command: Command,
@@ -323,14 +337,7 @@ pub fn run(
             } else {
                 &state.current_dir
             };
-            let result = std::process::Command::new("xdg-terminal-exec")
-                .current_dir(directory)
-                .spawn()
-                .or_else(|_| {
-                    std::process::Command::new("x-terminal-emulator")
-                        .current_dir(directory)
-                        .spawn()
-                });
+            let result = spawn_terminal(directory, &["xdg-terminal-exec", "x-terminal-emulator", "kitty", "gnome-terminal", "konsole", "xfce4-terminal", "alacritty", "foot", "wezterm", "xterm"]);
             if let Err(e) = result {
                 message(state, "Could not open terminal", e.to_string(), window, cx);
             }
@@ -339,6 +346,24 @@ pub fn run(
             let paths = targets(state);
             if let Some(path) = paths.first() { crate::properties::open(path.clone(), state, window, cx); }
         }
+    }
+}
+
+#[cfg(test)]
+mod terminal_tests {
+    use super::spawn_terminal;
+    use std::{fs, os::unix::fs::PermissionsExt};
+
+    #[test]
+    fn terminal_fallback_inherits_selected_folder() {
+        let directory = tempfile::tempdir().unwrap();
+        let command = directory.path().join("terminal-test");
+        fs::write(&command, "#!/bin/sh\npwd > terminal-cwd\n").unwrap();
+        fs::set_permissions(&command, fs::Permissions::from_mode(0o755)).unwrap();
+        let missing = directory.path().join("missing-terminal");
+        let mut child = spawn_terminal(directory.path(), &[missing.to_str().unwrap(), command.to_str().unwrap()]).unwrap();
+        assert!(child.wait().unwrap().success());
+        assert_eq!(fs::read_to_string(directory.path().join("terminal-cwd")).unwrap().trim(), directory.path().to_str().unwrap());
     }
 }
 
