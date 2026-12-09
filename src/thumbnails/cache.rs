@@ -1,5 +1,23 @@
 //! App-owned thumbnail cache keyed by path, file size and modification time.
-use std::{collections::hash_map::DefaultHasher, fs, hash::{Hash, Hasher}, path::PathBuf, sync::atomic::{AtomicU64, Ordering}, time::UNIX_EPOCH};
+use std::{collections::hash_map::DefaultHasher, fs, hash::{Hash, Hasher}, io, path::{Path, PathBuf}, sync::atomic::{AtomicU64, Ordering}, time::UNIX_EPOCH};
+static CACHE_EPOCH: AtomicU64 = AtomicU64::new(0);
+
+fn directory() -> PathBuf {
+    let base = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache"));
+    base.join("veyra/thumbnails/v1")
+}
+
+pub fn clear() -> io::Result<()> {
+    clear_directory(&directory())
+}
+
+fn clear_directory(path: &Path) -> io::Result<()> {
+    CACHE_EPOCH.fetch_add(1, Ordering::AcqRel);
+    match fs::remove_dir_all(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
+}
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Source {pub path: PathBuf, generation: u64}
 #[derive(Hash, PartialEq, Eq)]
@@ -11,9 +29,8 @@ impl Snapshot {
         Some(Self {path: path.to_path_buf(),length: metadata.len(),modified: metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos()})
     }
     fn destination(&self) -> PathBuf {
-        let base = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache"));
         let mut hash = DefaultHasher::new();self.hash(&mut hash);
-        base.join("veyra/thumbnails/v1").join(format!("{:016x}.png",hash.finish()))
+        directory().join(format!("{:016x}.png",hash.finish()))
     }
 }
 impl Source {
@@ -21,6 +38,7 @@ impl Source {
     /// changes on navigation, so a revisited folder checks files again.
     pub fn new(path: PathBuf, generation: u64) -> Self {Self {path,generation}}
     pub fn generate(&self) -> Option<PathBuf> {
+        let epoch = CACHE_EPOCH.load(Ordering::Acquire);
         let snapshot = Snapshot::read(&self.path)?;
         let destination = snapshot.destination();
         if valid(&destination) {return Some(destination);}
@@ -55,7 +73,7 @@ impl Source {
         }
         // Do not publish a stale result if the source changed during generation.
         let current = Snapshot::read(&self.path);
-        if success && current.as_ref() == Some(&snapshot) && fs::rename(&temporary,&destination).is_ok() {Some(destination)}
+        if success && epoch == CACHE_EPOCH.load(Ordering::Acquire) && current.as_ref() == Some(&snapshot) && fs::rename(&temporary,&destination).is_ok() {Some(destination)}
         else {let _ = fs::remove_file(temporary);None}
     }
 }
@@ -108,5 +126,18 @@ mod tests {
             assert_ne!(before.destination(),after.destination());
         }
         let _ = fs::remove_dir_all(dir);
+    }
+    #[test]
+    fn clearing_cache_removes_only_its_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = root.path().join("veyra/thumbnails/v1");
+        fs::create_dir_all(&cache).unwrap();
+        fs::write(cache.join("preview.png"), b"preview").unwrap();
+        let sibling = root.path().join("other-cache");
+        fs::write(&sibling, b"keep").unwrap();
+        clear_directory(&cache).unwrap();
+        assert!(!cache.exists());
+        assert_eq!(fs::read(&sibling).unwrap(), b"keep");
+        clear_directory(&cache).unwrap();
     }
 }

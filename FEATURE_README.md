@@ -14,7 +14,7 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | Batch rename | ✅ | Replace and numbered/template modes, with preview. |
 | Duplicate files | ✅ | Copy and paste in the same folder creates “name (copy)” and numbered copies without replacing the original. |
 | Delete and restore files | ✅ | Move items to desktop Trash, restore them to their original locations, or permanently delete them. |
-| Trash management | ✅ | Browse Trash, restore selected items, permanently delete selected items, or empty Trash. |
+| Trash management | ✅ | Browse Trash, restore selected items, permanently delete selected items, or empty Trash through GIO after confirmation. |
 | Permanent deletion | ✅ | Confirmation before deletion. |
 | Undo and redo | ✅ | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z and toolbar buttons reverse/replay create, rename, batch rename, links, copy/paste, moves, trash/restore, conflict replacements, archive creation and extraction. Permanent deletion and emptying Trash remain irreversible. |
 | Create symbolic links | ✅ | Paste as link and a selected-item link wizard with a custom destination name. |
@@ -30,7 +30,7 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | Parent folder navigation | ✅ | Backspace shortcut. |
 | Breadcrumb navigation | ✅ | Clickable path segments. |
 | Editable path bar | ✅ | Double-click the path; type a path and use folder suggestions. |
-| Multiple tabs | ✅ | Ctrl+T opens a tab. With multiple tabs, a strip in the main pane above the toolbar lets you switch tabs with an animated selection indicator, close any tab, or add one from the far right; the sidebar stays in place. Ctrl+Tab switches tabs, and Ctrl+W closes the active tab. Each tab restores its last folder. |
+| Multiple tabs | ✅ | Ctrl+T opens a tab. With multiple tabs, a strip in the main pane above the toolbar lets you switch tabs with an animated selection indicator, close any tab, or add one from the far right; the sidebar stays in place. Ctrl+Tab switches tabs, and Ctrl+W closes the active tab. Open tabs and the active tab return on normal launch. Folder scroll position is remembered while browsing. |
 | Multiple windows | ✅ | The three-dot menu or Ctrl+N opens an independent file-browser window at the current folder. Folder context menus open the selected folder in a new window; settings and picker windows remain available. |
 | File picker selection | ✅ | Picker windows use the shared sidebar, highlight the nearest parent place for nested folders, give grid filenames room to wrap, offer a file-type dropdown, and accept double-clicked files in column view. Right-clicking a file or empty space opens picker actions, including New folder, Show hidden files, and Reload. A plain click narrows a multi-selection. Switching to a single-extension save filter updates matching file names. |
 | Application menu | ✅ | The three-dot toolbar menu lists window and tab actions, open tabs, sorting choices and direction, terminal and split view controls, undo and redo, Preferences, keyboard shortcuts, Help, and About. |
@@ -147,7 +147,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Image thumbnails | ✅ | Built-in raster/GIF decoding and direct SVG rendering. |
 | Video thumbnails | ✅ | Generates a video frame directly with FFmpeg; installed desktop thumbnailers remain a fallback. |
 | Document thumbnails | ✅ | Generates the first PDF page with Poppler and Office document pages with LibreOffice; installed desktop thumbnailers handle additional formats. |
-| Thumbnail caching | ✅ | Veyra cache under the XDG cache directory. |
+| Thumbnail caching | ✅ | Veyra cache under the XDG cache directory; clear generated previews from Behaviour settings. |
 | Quick preview with GNOME Sushi | ✅ | Space invokes GNOME Sushi through its D-Bus preview interface when available; Veyra's built-in preview is the fallback. |
 | Image preview | ✅ | Veyra Quick Preview, with zoom. |
 | PDF preview | ✅ | Multi-page preview uses Poppler when installed. |
@@ -182,7 +182,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Custom context-menu actions | ✅ | Executable user scripts in `~/.local/share/nautilus/scripts` appear in a Scripts submenu and receive selected paths as arguments plus Nautilus-compatible environment variables. |
 | Open in Terminal integration | ✅ | Context menu launches an available external terminal in the selected local folder, including Kitty, GNOME Terminal, and Konsole when the XDG launchers are unavailable. |
 | Third-party Git integrations | ❌ | No Git status/actions integration. |
-| Application integrations | 🟡 | Opens files with system applications; Open with can optionally save the chosen app as the default handler for a single file's type. Includes an XDG Desktop Portal file chooser backend. Its managed binary refreshes when Veyra opens after an update, with an Apply change prompt for the running portal; disabling and re-enabling restores the previous chooser preference. No general application extension system. |
+| Application integrations | 🟡 | Opens files with system applications; Open with can optionally save the chosen app as the default handler for a single file's type. Includes an XDG Desktop Portal file chooser backend. Veyra repairs missing managed portal files and refreshes its managed binary on startup, with an Apply change prompt for the running portal; disabling and re-enabling restores the previous chooser preference. No general application extension system. |
 
 ## How this was assessed
 
@@ -234,6 +234,6 @@ Remote browsing and transfers require the matching GVfs protocol backend and `gv
 | Visual disk usage analyzer | 🟡 | The filesystem sidebar shows used-space percentage, but there is no visual analyzer of folder or disk contents. |
 | Saved searches | ❌ | Not implemented. |
 | Per-folder custom view configuration | ❌ | View preferences are not stored per folder. |
-| Session restoration for all tabs and windows | ❌ | The last active split and its two folders are restored, but other tabs and windows are not. |
+| Session restoration for all tabs and windows | 🟡 | Open tabs and the active tab are restored on normal launch, along with the active split and its two folders. Other windows are not restored. |
 | Automatic system theme detection | 🟡 | Light/dark choices and custom themes exist; automatic system-theme following is not implemented. |
 | Nested Nautilus script submenus | 🟡 | Scripts are listed in a submenu; nested script directories are not shown as nested menus. |

@@ -1,17 +1,43 @@
 //! Per-window tab state and navigation commands.
 use std::path::PathBuf;
-use gpui_kit::{Context, Window};
+use std::collections::HashMap;
+use gpui_kit::{Context, ScrollHandle, Window};
+use serde::{Deserialize, Serialize};
 use super::MainWindow;
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Session {
+    locations: Vec<PathBuf>,
+    active: usize,
+}
 
 pub(crate) struct Tabs {
     locations: Vec<PathBuf>,
     splits: Vec<Option<super::split_view::SplitView>>,
     active: usize,
+    scrolls: HashMap<PathBuf, ScrollHandle>,
 }
 
 impl Tabs {
     pub(crate) fn new(initial: PathBuf) -> Self {
-        Self { locations: vec![initial], splits: vec![None], active: 0 }
+        Self { locations: vec![initial], splits: vec![None], active: 0, scrolls: HashMap::new() }
+    }
+    pub(crate) fn restore(saved: Option<&Session>, fallback: PathBuf) -> Self {
+        let Some(saved) = saved else { return Self::new(fallback); };
+        let locations: Vec<_> = saved.locations.iter().filter(|path| super::split_view::restorable(path)).cloned().collect();
+        if locations.is_empty() { return Self::new(fallback); }
+        let active = saved.locations.iter().take(saved.active).filter(|path| super::split_view::restorable(path)).count().min(locations.len() - 1);
+        let splits = (0..locations.len()).map(|_| None).collect();
+        Self { locations, splits, active, scrolls: HashMap::new() }
+    }
+    pub(crate) fn session(&self) -> Session {
+        Session { locations: self.locations.clone(), active: self.active }
+    }
+    pub(crate) fn remember_scroll(&mut self, path: PathBuf, scroll: ScrollHandle) {
+        self.scrolls.insert(path, scroll);
+    }
+    pub(crate) fn scroll_for(&self, path: &PathBuf) -> ScrollHandle {
+        self.scrolls.get(path).cloned().unwrap_or_default()
     }
     pub(crate) fn locations(&self) -> &[PathBuf] { &self.locations }
     pub(crate) fn active_index(&self) -> usize { self.active }
@@ -26,7 +52,9 @@ impl Tabs {
 impl MainWindow {
     fn store_split_for_tab(&mut self) {
         if let Some(mut split) = self.split_view.take() {
+            self.tabs.remember_scroll(self.current_dir.clone(), self.selection.scroll.clone());
             split.store_active(self);
+            self.selection.scroll = self.tabs.scroll_for(&self.current_dir);
             self.tabs.store_split(Some(split));
         }
     }
@@ -57,7 +85,7 @@ impl MainWindow {
         self.tabs.splits.push(None);
         self.tabs.active = self.tabs.locations.len() - 1;
         if had_split { self.load_directory(path, window, cx); }
-        else { cx.notify(); self.focus.focus(window, cx); }
+        else { self.remember_location(); cx.notify(); self.focus.focus(window, cx); }
     }
 
     pub(crate) fn switch_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -88,6 +116,7 @@ impl MainWindow {
             self.tabs.active -= 1;
         }
         if !was_active {
+            self.remember_location();
             cx.notify();
             return;
         }
@@ -103,7 +132,8 @@ impl MainWindow {
 
 #[cfg(test)]
 mod tests {
-    use super::{Tabs, super::split_view::{Pane, SplitView}};
+    use super::{Session, Tabs, super::split_view::{Pane, SplitView}};
+    use gpui_kit::{point, px};
 
     #[test]
     fn split_state_stays_with_its_tab() {
@@ -116,5 +146,34 @@ mod tests {
         assert!(tabs.take_split().is_none());
         tabs.active = 0;
         assert_eq!(tabs.take_split().unwrap().active_side, 1);
+    }
+
+    #[test]
+    fn restores_existing_tabs_and_active_folder() {
+        let first = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let missing = first.path().join("removed");
+        let saved = Session { locations: vec![first.path().into(), missing, second.path().into()], active: 2 };
+        let tabs = Tabs::restore(Some(&saved), first.path().into());
+        assert_eq!(tabs.locations(), &[first.path().to_path_buf(), second.path().to_path_buf()]);
+        assert_eq!(tabs.active_index(), 1);
+        assert_eq!(tabs.session().active, 1);
+    }
+
+    #[test]
+    fn remembers_scroll_handle_for_folder() {
+        let mut tabs = Tabs::new("/first".into());
+        let scroll = tabs.scroll_for(&"/first".into());
+        scroll.set_offset(point(px(0.), px(-120.)));
+        tabs.remember_scroll("/first".into(), scroll);
+        assert_eq!(tabs.scroll_for(&"/first".into()).offset().y, px(-120.));
+        assert_eq!(tabs.scroll_for(&"/other".into()).offset().y, px(0.));
+    }
+
+    #[test]
+    fn duplicate_tab_paths_keep_the_selected_tab() {
+        let folder = tempfile::tempdir().unwrap();
+        let saved = Session { locations: vec![folder.path().into(), folder.path().into()], active: 1 };
+        assert_eq!(Tabs::restore(Some(&saved), folder.path().into()).active_index(), 1);
     }
 }

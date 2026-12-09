@@ -13,7 +13,8 @@ pub fn panel(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
     } else { super::controls::rows(rows,&query,state,cx) };
     let body = div().flex().flex_col().gap(px(12.)).child(body)
         .children((state.settings_page == 1 || !query.is_empty()).then(|| super::sliders::rows(state,&query,cx)))
-        .children(((query.is_empty() && state.settings_page == 0) || (!query.is_empty() && super::file_picker::matches(&query))).then(|| super::file_picker::view(state,cx)));
+        .children(((query.is_empty() && state.settings_page == 0) || (!query.is_empty() && super::file_picker::matches(&query))).then(|| super::file_picker::view(state,cx)))
+        .children(((query.is_empty() && state.settings_page == 2) || (!query.is_empty() && super::thumbnail_cache::matches(&query))).then(|| super::thumbnail_cache::view(state,cx)));
     let body = body.with_animation(
         format!("settings-content-{}-{}", state.settings_page, query.is_empty()),
         Animation::new(cx.theme().motion_tokens().duration_normal).with_easing(ease_in_out),

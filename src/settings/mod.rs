@@ -22,3 +22,4 @@ mod choice;
 pub mod rounding;
 
 pub mod file_picker;
+pub mod thumbnail_cache;

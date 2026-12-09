@@ -103,7 +103,7 @@ impl Session {
     }
 }
 
-fn restorable(path: &Path) -> bool {
+pub(crate) fn restorable(path: &Path) -> bool {
     path.is_dir()
         || path == crate::services::navigation::recent_location()
         || path == crate::services::navigation::starred_location()

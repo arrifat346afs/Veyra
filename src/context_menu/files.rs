@@ -595,12 +595,13 @@ pub fn empty_trash() -> io::Result<()> {
 }
 
 pub fn empty_trash_with_progress(progress: &mut dyn FnMut(usize, usize, &Path)) -> io::Result<()> {
-    let paths = read_trash()?;
-    for (index, path) in paths.iter().enumerate() {
-        progress(index, paths.len(), path);
-        delete_trash_file(&gio::File::for_uri(&path.to_string_lossy()))?;
-        progress(index + 1, paths.len(), path);
+    let trash = Path::new(TRASH_URI);
+    progress(0, 1, trash);
+    let output = std::process::Command::new("gio").args(["trash", "--empty"]).output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(String::from_utf8_lossy(&output.stderr).trim().to_owned()));
     }
+    progress(1, 1, trash);
     Ok(())
 }
 

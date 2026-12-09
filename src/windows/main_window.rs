@@ -26,6 +26,7 @@ pub struct MainWindow {
     pub(crate) terminal: Option<super::terminal::Terminal>,
     pub(crate) quick_preview: super::quick_preview::State,
     pub(crate) portal_settings: crate::settings::file_picker::State,
+    pub(crate) thumbnail_cache: crate::settings::thumbnail_cache::State,
     pub(crate) google_drive: crate::settings::google_drive::State,
     pub(crate) picker: Option<crate::picker::Picker>,
     pub(crate) path_bar: crate::components::path_bar::PathBar,
@@ -110,8 +111,11 @@ impl MainWindow {
                 if preferences.home_start { std::env::var_os("HOME").map(PathBuf::from).unwrap_or(cwd) } else { cwd }
             });
             let current_dir = picker_request.as_ref().map(|r| r.initial_directory()).unwrap_or(current_dir);
-            let restored_split = if restore_split { preferences.last_split.as_ref().and_then(|saved| saved.restore(&current_dir)) } else { None };
+            let mut tabs = if restore_split { super::tabs::Tabs::restore(preferences.last_tabs.as_ref(), current_dir.clone()) } else { super::tabs::Tabs::new(current_dir.clone()) };
+            let current_dir = tabs.locations()[tabs.active_index()].clone();
+            let restored_split = if restore_split && preferences.last_location.as_ref() == Some(&current_dir) { preferences.last_split.as_ref().and_then(|saved| saved.restore(&current_dir)) } else { None };
             let (current_dir, split_view) = match restored_split { Some((path, split)) => (path, Some(split)), None => (current_dir, None) };
+            tabs.update_location(current_dir.clone());
             let (entries, error) = read_directory(&current_dir);
             let view = cx.new(|cx| {
                 let focus = cx.focus_handle();
@@ -208,8 +212,8 @@ impl MainWindow {
                 let settings_sliders = crate::settings::sliders::create(&preferences,cx);
                 let theme_watch = crate::settings::theme_watch::start(cx);
                 let directory_watch = super::directory_watch::start(cx);
-                Self { split_view, terminal:None, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), google_drive:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, connect_dialog:None, place_busy:false, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, selection: Default::default(), settings_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
-                    focus, current_dir: current_dir.clone(), entries, error, search, search_results:vec![], search_request:0, back_history: vec![], forward_history: vec![], tabs: super::tabs::Tabs::new(current_dir.clone()), list_view: preferences.list_view, column_view: preferences.column_view, column_paths: vec![current_dir], expanded_folders: HashMap::new(), view_menu_open:false, reverse_sort: preferences.reverse_sort, show_sidebar: preferences.show_sidebar, show_hidden: preferences.show_hidden, custom_theme_path, preferences }
+                Self { split_view, terminal:None, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), thumbnail_cache:Default::default(), google_drive:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, connect_dialog:None, place_busy:false, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, selection: Default::default(), settings_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
+                    focus, current_dir: current_dir.clone(), entries, error, search, search_results:vec![], search_request:0, back_history: vec![], forward_history: vec![], tabs, list_view: preferences.list_view, column_view: preferences.column_view, column_paths: vec![current_dir], expanded_folders: HashMap::new(), view_menu_open:false, reverse_sort: preferences.reverse_sort, show_sidebar: preferences.show_sidebar, show_hidden: preferences.show_hidden, custom_theme_path, preferences }
             });
             if view.read(cx).picker.is_none() {
                 view.update(cx, |state, cx| crate::settings::file_picker::run(state, crate::services::portal_setup::Action::Refresh, cx));
@@ -316,7 +320,9 @@ impl MainWindow {
         if let Some(picker) = &mut self.picker {picker.error=None;}
         self.focus.focus(window, cx);
         let (entries, error) = read_directory(&path);
+        self.tabs.remember_scroll(self.current_dir.clone(), self.selection.scroll.clone());
         self.selection = Default::default();
+        self.selection.scroll = self.tabs.scroll_for(&path);
         self.expanded_folders.clear();
         self.thumbnail_generation = self.thumbnail_generation.wrapping_add(1);
         self.current_dir = path;
@@ -341,6 +347,7 @@ impl MainWindow {
     pub(crate) fn remember_location(&mut self) {
         if self.picker.is_none() {
             self.preferences.last_location = Some(self.current_dir.clone());
+            self.preferences.last_tabs = Some(self.tabs.session());
             self.preferences.last_split = super::split_view::Session::capture(self);
             self.settings_error = self.preferences.save().err();
         }

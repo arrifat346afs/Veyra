@@ -8,6 +8,7 @@ mod workers;
 use gpui_kit::*;
 use std::{path::PathBuf, sync::Arc};
 use cache::Source;
+pub fn clear_cache() -> std::io::Result<()> { cache::clear() }
 struct ThumbnailAsset;
 impl Asset for ThumbnailAsset {
     type Source = Source;

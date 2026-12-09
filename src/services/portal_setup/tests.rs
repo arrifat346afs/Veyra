@@ -80,18 +80,23 @@ fn reenable_after_disable_uses_retained_binary_and_current_preference() {
 }
 
 #[test]
-fn refresh_updates_enabled_picker_binary_only_when_source_changes() {
+fn refresh_repairs_missing_configuration_and_updates_picker_binary() {
     let fixture = Fixture::new();
     let env = &fixture.env;
     install(env).unwrap();
-    assert!(!refresh_binary(env).unwrap());
+    assert!(!refresh_installation(env).unwrap());
+    let config = env.target_config();
+    fs::remove_file(&config).unwrap();
+    assert!(refresh_installation(env).unwrap());
+    assert_eq!(config::value(&fs::read_to_string(&config).unwrap(), KEY).unwrap(), "veyra;hyprland;gtk;");
+    assert!(!refresh_installation(env).unwrap());
     fs::write(&env.executable, b"fixture executablE").unwrap();
-    assert!(refresh_binary(env).unwrap());
+    assert!(refresh_installation(env).unwrap());
     assert_eq!(fs::read(env.binary()).unwrap(), b"fixture executablE");
-    assert!(!refresh_binary(env).unwrap());
+    assert!(!refresh_installation(env).unwrap());
     uninstall(env).unwrap();
     fs::write(&env.executable, b"another version").unwrap();
-    assert!(!refresh_binary(env).unwrap());
+    assert!(!refresh_installation(env).unwrap());
 }
 #[test]
 fn fresh_configuration_inherits_desktop_defaults_and_is_removed_on_disable() {

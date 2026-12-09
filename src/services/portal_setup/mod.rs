@@ -334,8 +334,15 @@ fn copy_binary(env: &Environment, target: &Path) -> Result<(), String> {
     result.map_err(|e| e.to_string())
 }
 
-fn refresh_binary(env: &Environment) -> Result<bool, String> {
+fn refresh_installation(env: &Environment) -> Result<bool, String> {
     let Some(state) = read_installation(env)?.filter(|state| state.enabled) else { return Ok(false) };
+    let mut changed = false;
+    for snapshot in [&state.config, &state.portal, &state.service] {
+        if read_optional(&snapshot.path)?.is_none() {
+            atomic_write(&snapshot.path, snapshot.installed.as_bytes(), 0o644)?;
+            changed = true;
+        }
+    }
     refuse_symlink(&state.binary)?;
     let mut source = fs::File::open(&env.executable).map_err(|e| e.to_string())?;
     let mut installed = match fs::File::open(&state.binary) {
@@ -359,7 +366,7 @@ fn refresh_binary(env: &Environment) -> Result<bool, String> {
             copy_binary(env, &state.binary)?;
             return Ok(true);
         }
-        if source_len == 0 { return Ok(false); }
+        if source_len == 0 { return Ok(changed); }
     }
 }
 
@@ -565,9 +572,9 @@ pub fn perform(action: Action) -> Result<(Report, Option<String>), String> {
     let mut message = None;
     match action {
         Action::Refresh => {
-            if refresh_binary(&env)? {
+            if refresh_installation(&env)? {
                 atomic_write(&env.pending_file(), b"restart required\n", 0o600)?;
-                message = Some("Updated Veyra file picker. Restart the portal service to use the new version.".into());
+                message = Some("Repaired Veyra file picker setup. Restart the portal service to apply it.".into());
             }
         }
         Action::Enable => {
