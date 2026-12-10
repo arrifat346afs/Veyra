@@ -4,6 +4,7 @@ mod appimage;
 mod builtin;
 mod office;
 mod providers;
+mod svg;
 mod workers;
 use gpui_kit::*;
 use std::{collections::HashSet, path::PathBuf, sync::Arc};

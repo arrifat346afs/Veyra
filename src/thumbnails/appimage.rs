@@ -26,7 +26,7 @@ pub fn generate(appimage: &Path, output: &Path) -> bool {
                     .save_with_format(output, image::ImageFormat::Png).is_ok();
             }
             if data.starts_with(b"<svg") || data.starts_with(b"<?xml") {
-                if let Some(png) = render_svg(&data) {
+                if let Some(png) = super::svg::render(&data) {
                     if let Ok(image) = image::load_from_memory(&png) {
                         return image.thumbnail(256, 256)
                             .save_with_format(output, image::ImageFormat::Png).is_ok();
@@ -97,20 +97,10 @@ fn run_7z(path: &Path, entry: Option<&str>) -> Option<Vec<u8>> {
     child.wait().ok()?.success().then_some(bytes)
 }
 
-fn render_svg(svg: &[u8]) -> Option<Vec<u8>> {
-    use std::io::Write;
-    let mut child = Command::new("rsvg-convert").args(["-w", "256", "-h", "256"])
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
-    child.stdin.take()?.write_all(svg).ok()?;
-    let mut data = Vec::new();
-    child.stdout.take()?.take(MAX_ICON_BYTES + 1).read_to_end(&mut data).ok()?;
-    if data.len() as u64 > MAX_ICON_BYTES { let _ = child.kill(); let _ = child.wait(); return None; }
-    child.wait().ok()?.success().then_some(data)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn appimage_icons_do_not_use_host_paths() {
         let contents = vec!["Descify.png".into(), "usr/share/icons/hicolor/256x256/apps/Descify.png".into()];

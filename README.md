@@ -137,7 +137,7 @@ Veyra follows the XDG base directory specification:
 | --- | --- |
 | Settings | `$XDG_CONFIG_HOME/veyra/settings.json` (default `~/.config/...`) |
 | Bookmarks | `$XDG_DATA_HOME/filemanager/bookmarks` (default `~/.local/share/...`) |
-| Thumbnail cache | `$XDG_CACHE_HOME/veyra/thumbnails/v1` (default `~/.cache/...`) |
+| Thumbnail cache | `$XDG_CACHE_HOME/veyra/thumbnails/v2` (default `~/.cache/...`) |
 
 On first run the bookmark file is seeded once from GTK's bookmark list, if present.
 After that Veyra owns the list and never reads GTK's file again.

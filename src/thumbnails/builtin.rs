@@ -6,8 +6,7 @@ pub fn generate(mime: &str, input: &Path, output: &Path) -> bool {
         "application/pdf" => run(Command::new("pdftoppm")
             .args(["-f", "1", "-l", "1", "-singlefile", "-scale-to", "256", "-png"])
             .arg(input).arg(output.with_extension("")), Duration::from_secs(20)),
-        "image/svg+xml" => run(Command::new("rsvg-convert")
-            .args(["-w", "256", "-h", "256", "-o"]).arg(output).arg(input), Duration::from_secs(20)),
+        "image/svg+xml" => super::svg::generate(input, output),
         mime if mime.starts_with("video/") => ["1", "0"].iter().any(|second| {
             run(Command::new("ffmpeg")
                 .args(["-hide_banner", "-loglevel", "error", "-y", "-ss", second, "-i"])

@@ -144,7 +144,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 
 | Feature | Status | Notes |
 |---|---|---|
-| Image thumbnails | ✅ | Built-in raster/GIF decoding and direct SVG rendering. |
+| Image thumbnails | ✅ | Built-in raster/GIF decoding and a dedicated SVG renderer shared by files and embedded AppImage icons; previews preserve source aspect ratio. |
 | Video thumbnails | ✅ | Generates a video frame directly with FFmpeg; installed desktop thumbnailers remain a fallback. |
 | Document thumbnails | ✅ | Generates the first PDF page with Poppler and Office document pages with LibreOffice; installed desktop thumbnailers handle additional formats. |
 | Thumbnail caching | ✅ | Veyra cache under the XDG cache directory; clear generated previews from Behaviour settings. |

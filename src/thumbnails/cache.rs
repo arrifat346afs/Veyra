@@ -4,11 +4,11 @@ static CACHE_EPOCH: AtomicU64 = AtomicU64::new(0);
 
 fn directory() -> PathBuf {
     let base = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache"));
-    base.join("veyra/thumbnails/v1")
+    base.join("veyra/thumbnails/v2")
 }
 
 pub fn clear() -> io::Result<()> {
-    clear_directory(&directory())
+    clear_directory(&directory().parent().unwrap())
 }
 
 fn clear_directory(path: &Path) -> io::Result<()> {
@@ -130,9 +130,12 @@ mod tests {
     #[test]
     fn clearing_cache_removes_only_its_directory() {
         let root = tempfile::tempdir().unwrap();
-        let cache = root.path().join("veyra/thumbnails/v1");
-        fs::create_dir_all(&cache).unwrap();
-        fs::write(cache.join("preview.png"), b"preview").unwrap();
+        let cache = root.path().join("veyra/thumbnails");
+        for version in ["v1", "v2"] {
+            let directory = cache.join(version);
+            fs::create_dir_all(&directory).unwrap();
+            fs::write(directory.join("preview.png"), b"preview").unwrap();
+        }
         let sibling = root.path().join("other-cache");
         fs::write(&sibling, b"keep").unwrap();
         clear_directory(&cache).unwrap();
