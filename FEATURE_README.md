@@ -14,7 +14,7 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | Batch rename | ✅ | Replace and numbered/template modes, with preview. |
 | Duplicate files | ✅ | Copy and paste in the same folder creates “name (copy)” and numbered copies without replacing the original. |
 | Delete and restore files | ✅ | Move items to desktop Trash, restore them to their original locations, or permanently delete them. |
-| Trash management | ✅ | Browse Trash, restore selected items, permanently delete selected items, or empty Trash through GIO after confirmation. |
+| Trash management | ✅ | Browse Trash, restore selected items, permanently delete selected items, or empty Trash through GIO after confirmation. Trash enumeration waits while Empty Trash runs to avoid a GVfs crash. |
 | Permanent deletion | ✅ | Confirmation before deletion. |
 | Undo and redo | ✅ | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z and toolbar buttons reverse/replay create, rename, batch rename, links, copy/paste, moves, trash/restore, conflict replacements, archive creation and extraction. Permanent deletion and emptying Trash remain irreversible. |
 | Create symbolic links | ✅ | Paste as link and a selected-item link wizard with a custom destination name. |
@@ -66,7 +66,7 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | List view | ✅ | Supported. |
 | Expandable folders in list view | ✅ | Click a folder row's disclosure chevron to show its children inline. Double-click still opens the folder. |
 | Icon zoom controls | ✅ | Adjustable content icon size, including keyboard shortcuts. |
-| File thumbnails | ✅ | Images/GIFs are decoded internally; SVG, video, PDF and Office documents have direct renderers, with registered desktop thumbnailers for additional formats. |
+| File thumbnails | ✅ | Images/GIFs are decoded internally; SVG, video, PDF and Office documents have direct renderers, with registered desktop thumbnailers for additional formats. Previews retain their source aspect ratio within the icon size; navigating away releases decoded previews when only one window is open. |
 | Custom folder icons | ✅ | Choose an image in Veyra's file picker or reset the icon from a folder's context menu; choices persist per folder. |
 | File type icons | ✅ | Uses Papirus icons selected from the system MIME database, with generic fallbacks. |
 | File sorting | ✅ | Name, size, modified time, or type. |
@@ -100,7 +100,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Owner and group | ✅ | User and group names are shown, with numeric IDs when names cannot be resolved. |
 | File permissions | ✅ | Unix mode bits are displayed and owner, group and other read/write/execute bits can be toggled. |
 | Executable permission | ✅ | Executability is displayed and controlled through the execute permission toggles. |
-| Default application selection | ✅ | Set Default Application or the Open with “Always use for this file type” switch updates the system MIME association; Enter, double-click, context-menu Open, and quick-preview Open use that GIO default. |
+| Default application selection | ✅ | Set Default Application or the Open with “Always use for this file type” switch updates the system MIME association; Enter, double-click, context-menu Open, and quick-preview Open use the native file’s MIME default rather than a `file://` handler. |
 | Filesystem information | ✅ | Filesystem type appears in Properties; the File system sidebar entry shows a used-space percentage and progress bar. |
 
 ## 7. Archives

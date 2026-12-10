@@ -424,6 +424,7 @@ pub fn trash_with_progress(paths: &[PathBuf], progress: &mut dyn FnMut(usize, us
 }
 
 pub const TRASH_URI: &str = "trash:///";
+static TRASH_ACCESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[derive(Clone)]
 pub enum HistoryAction {
@@ -553,6 +554,7 @@ pub fn is_trash_location(path: &Path) -> bool {
 /// of files from both the home trash and mounted-volume trash locations.
 pub fn read_trash() -> io::Result<Vec<PathBuf>> {
     use gio::prelude::*;
+    let _access = TRASH_ACCESS.lock().unwrap();
     let trash = gio::File::for_uri(TRASH_URI);
     let enumerator = trash
         .enumerate_children("standard::name", gio::FileQueryInfoFlags::NONE, None::<&gio::Cancellable>)
@@ -595,9 +597,15 @@ pub fn empty_trash() -> io::Result<()> {
 }
 
 pub fn empty_trash_with_progress(progress: &mut dyn FnMut(usize, usize, &Path)) -> io::Result<()> {
+    empty_trash_with_command(progress, Path::new("gio"))
+}
+
+fn empty_trash_with_command(progress: &mut dyn FnMut(usize, usize, &Path), command: &Path) -> io::Result<()> {
+    // The directory watcher must not enumerate GVfs Trash while it is being emptied.
+    let _access = TRASH_ACCESS.lock().unwrap();
     let trash = Path::new(TRASH_URI);
     progress(0, 1, trash);
-    let output = std::process::Command::new("gio").args(["trash", "--empty"]).output()?;
+    let output = std::process::Command::new(command).args(["trash", "--empty"]).output()?;
     if !output.status.success() {
         return Err(io::Error::other(String::from_utf8_lossy(&output.stderr).trim().to_owned()));
     }
@@ -782,5 +790,36 @@ mod tests {
         delete_gio(&target_file).unwrap();
         assert!(!target.exists());
         assert_eq!(fs::read_to_string(source.join("nested/file.txt")).unwrap(), "content");
+    }
+
+    #[test]
+    fn empty_trash_waits_for_enumeration_to_finish() {
+        use std::{os::unix::fs::PermissionsExt, sync::mpsc, time::{Duration, Instant}};
+        let temp = Directory::new();
+        let command = temp.0.join("gio-stub");
+        let started = temp.0.join("started");
+        let release = temp.0.join("release");
+        fs::write(&command, format!(
+            "#!/bin/sh\ntouch '{}'\nwhile [ ! -e '{}' ]; do sleep 0.01; done\n",
+            started.display(), release.display()
+        )).unwrap();
+        fs::set_permissions(&command, fs::Permissions::from_mode(0o755)).unwrap();
+        let empty = std::thread::spawn(move || empty_trash_with_command(&mut |_, _, _| {}, &command));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !started.exists() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(10)); }
+        assert!(started.exists(), "empty command did not start");
+        let (ready_tx, ready_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let enumeration = std::thread::spawn(move || {
+            ready_tx.send(()).unwrap();
+            let result = read_trash();
+            done_tx.send(result).unwrap();
+        });
+        ready_rx.recv().unwrap();
+        let blocked = done_rx.recv_timeout(Duration::from_millis(100)).is_err();
+        fs::write(release, "").unwrap();
+        empty.join().unwrap().unwrap();
+        enumeration.join().unwrap();
+        assert!(blocked, "Trash enumeration ran while emptying was active");
     }
 }

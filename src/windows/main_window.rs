@@ -311,6 +311,14 @@ impl MainWindow {
         }
     }
     pub(crate) fn load_directory(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if cx.windows().len() == 1 {
+            let departed = crate::thumbnails::release_candidates(
+                &self.selection.visible,
+                self.split_view.as_ref().map(|split| split.inactive.entries.as_slice()),
+                self.preferences.show_thumbnails,
+            );
+            crate::thumbnails::release(&departed, self.thumbnail_generation, window, cx);
+        }
         // All navigation routes end location editing, including sidebar places,
         // bookmarks, history, and opening a folder in the content pane.
         self.path_bar.cancel();

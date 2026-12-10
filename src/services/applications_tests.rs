@@ -49,6 +49,7 @@ fn installed_apps_filter_by_type_and_launch_without_changing_defaults() {
         }
         let arguments: Vec<PathBuf> = serde_json::from_slice(&fs::read(output).unwrap()).unwrap();
         assert_eq!(arguments, vec![paths[0].clone()]);
+        assert!(!root.join("scheme-arguments.json").exists());
         return;
     }
     let root = std::env::temp_dir().join(format!("veyra-applications-test-{}", std::process::id()));
@@ -91,8 +92,12 @@ fn installed_apps_filter_by_type_and_launch_without_changing_defaults() {
     ] {
         fs::write(root.join(format!("data/applications/{id}.desktop")),format!("[Desktop Entry]\nType=Application\nName={name}\nExec={exec}\nMimeType={mime}\n{extra}")).unwrap();
     }
+    fs::write(root.join("data/applications/veyra-file-scheme.desktop"), format!(
+        "[Desktop Entry]\nType=Application\nName=File Scheme\nExec=/usr/bin/python3 \"{}\" \"{}\" %U\nMimeType=x-scheme-handler/file;\n",
+        root.join("record.py").display(), root.join("scheme-arguments.json").display()
+    )).unwrap();
     fs::write(root.join("data/applications/mimeinfo.cache"),"[MIME Cache]\ntext/plain=veyra-recorder.desktop;veyra-text-only.desktop;\nimage/png=veyra-recorder.desktop;\n").unwrap();
-    fs::write(root.join("config/mimeapps.list"),"[Default Applications]\ntext/plain=veyra-text-only.desktop;\n[Added Associations]\ntext/plain=veyra-recorder.desktop;veyra-text-only.desktop;\nimage/png=veyra-recorder.desktop;\n").unwrap();
+    fs::write(root.join("config/mimeapps.list"),"[Default Applications]\ntext/plain=veyra-text-only.desktop;\nx-scheme-handler/file=veyra-file-scheme.desktop;\n[Added Associations]\ntext/plain=veyra-recorder.desktop;veyra-text-only.desktop;\nimage/png=veyra-recorder.desktop;\n").unwrap();
     let result=Command::new(std::env::current_exe().unwrap())
         .args(["--exact","services::applications::tests::installed_apps_filter_by_type_and_launch_without_changing_defaults","--nocapture"])
         .env("VEYRA_APP_TEST_CHILD",&root).env("XDG_DATA_HOME",root.join("data")).env("XDG_CONFIG_HOME",root.join("config"))

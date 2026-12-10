@@ -6,9 +6,32 @@ mod office;
 mod providers;
 mod workers;
 use gpui_kit::*;
-use std::{path::PathBuf, sync::Arc};
+use std::{collections::HashSet, path::PathBuf, sync::Arc};
 use cache::Source;
 pub fn clear_cache() -> std::io::Result<()> { cache::clear() }
+pub fn release_candidates(visible: &[PathBuf], other_pane: Option<&[PathBuf]>, enabled: bool) -> Vec<PathBuf> {
+    let shared: HashSet<_> = other_pane.into_iter().flatten().collect();
+    visible.iter().filter(|path| {
+        (enabled || path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("appimage")))
+            && !path.is_dir()
+            && !shared.contains(path)
+    }).cloned().collect()
+}
+/// Release previews from a pane that is leaving its folder. GPUI otherwise
+/// retains both asset results and decoded images for the life of the process.
+pub fn release(paths: &[PathBuf], generation: u64, window: &mut Window, cx: &mut App) {
+    for path in paths {
+        let source = Source::new(path.clone(), generation);
+        if let Some(Some(thumbnail)) = cx.fetch_asset::<ThumbnailAsset>(&source) {
+            let resource: Resource = thumbnail.into();
+            if let Some(Ok(image)) = cx.fetch_asset::<ImgResourceLoader>(&resource) {
+                cx.drop_image(image, Some(window));
+            }
+            cx.remove_asset::<ImgResourceLoader>(&resource);
+        }
+        cx.remove_asset::<ThumbnailAsset>(&source);
+    }
+}
 struct ThumbnailAsset;
 impl Asset for ThumbnailAsset {
     type Source = Source;
@@ -29,5 +52,21 @@ pub fn preview(path: &std::path::Path, icon: PathBuf, enabled: bool, size: f32, 
         }
         window.use_asset::<ImgResourceLoader>(&fallback,cx)
     }));
-    img(image).size(px(size)).object_fit(ObjectFit::Contain).into_any_element()
+    img(image).max_w(px(size)).max_h(px(size)).object_fit(ObjectFit::Contain).into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::release_candidates;
+
+    #[test]
+    fn cleanup_keeps_shared_and_disabled_previews() {
+        let folder = tempfile::tempdir().unwrap();
+        let image = folder.path().join("image.png");
+        let shared = folder.path().join("shared.png");
+        let appimage = folder.path().join("program.AppImage");
+        let paths = vec![image.clone(), shared.clone(), appimage.clone(), folder.path().to_path_buf()];
+        assert_eq!(release_candidates(&paths, Some(&[shared]), true), vec![image, appimage.clone()]);
+        assert_eq!(release_candidates(&paths, None, false), vec![appimage]);
+    }
 }

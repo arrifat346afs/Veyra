@@ -100,8 +100,15 @@ pub fn launch(id: &str, paths: &[PathBuf]) -> Result<(), String> {
 
 pub fn open_default(path: &Path) -> Result<(), String> {
     let file = gio::File::for_path(path);
-    let app = file.query_default_handler(None::<&gio::Cancellable>)
-        .map_err(|error| error.to_string())?;
+    let info = file.query_info(
+        "standard::content-type,standard::fast-content-type",
+        gio::FileQueryInfoFlags::NONE,
+        None::<&gio::Cancellable>,
+    ).map_err(|error| error.to_string())?;
+    let content_type = info.content_type().or_else(|| info.attribute_string("standard::fast-content-type"))
+        .ok_or_else(|| "Could not determine this file’s type.".to_owned())?;
+    let app = gio::AppInfo::default_for_type(&content_type, false)
+        .ok_or_else(|| format!("No default application for {content_type}."))?;
     app.launch(&[file], None::<&gio::AppLaunchContext>)
         .map_err(|error| error.to_string())
 }
