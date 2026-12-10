@@ -103,19 +103,19 @@ pub(super) fn handle(
         };
         if let Some(index) = destination(current, key, selection.visible.len(), columns) {
             let path = selection.visible[index].clone();
-            selection.selected.clear();
-            selection.selected.insert(path.clone());
-            selection.cursor = Some(path.clone());
-            selection.anchor = Some(path.clone());
-            if let Some(bounds) = geometry.items.get(&path) {
+            let delta = geometry.items.get(&path).map(|bounds| {
                 let viewport = geometry.viewport;
-                let delta = if bounds.top() < viewport.top() {
+                if bounds.top() < viewport.top() {
                     viewport.top() - bounds.top()
                 } else if bounds.bottom() > viewport.bottom() {
                     viewport.bottom() - bounds.bottom()
                 } else {
                     px(0.)
-                };
+                }
+            });
+            drop(geometry);
+            selection.select_path(&path);
+            if let Some(delta) = delta {
                 let offset = selection.scroll.offset();
                 selection
                     .scroll
@@ -137,7 +137,6 @@ pub(super) fn handle(
                 }
             }
         }
-        drop(geometry);
         cx.notify();
     } else {
         return false;

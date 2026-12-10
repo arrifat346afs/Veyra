@@ -4,6 +4,7 @@ pub mod theme_watch;
 mod controls;
 mod general;
 mod appearance;
+pub(crate) mod context_menu_appearance;
 mod custom_theme;
 mod behaviour;
 mod devices;

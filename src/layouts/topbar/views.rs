@@ -3,13 +3,14 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit_assets::IconName;
 use crate::windows::MainWindow;
+use crate::components::menu_surface;
 use super::button::button;
 pub fn views(list_view: bool, column_view: bool, menu_open: bool, foreground_alpha: f32, cx: &mut Context<MainWindow>) -> AnyElement {
     let mode = if column_view {2} else if list_view {1} else {0};
     let current_icon = [IconName::LayoutGrid, IconName::List, IconName::Columns3][mode];
     let palette = cx.theme().clone();
-    let menu = deferred(div().absolute().top(px(42.)).right(px(0.)).w(px(168.)).p(px(4.))
-        .rounded(cx.theme().radius).bg(palette.popover.opacity(1.)).text_color(palette.popover_foreground).shadow_md().occlude()
+    let menu = deferred(menu_surface::style(div(), cx).absolute().top(px(42.)).right(px(0.)).w(px(168.)).p(px(4.))
+        .rounded(cx.theme().radius).shadow_md().occlude()
         .flex().flex_col().gap(px(2.))
         .children([("Grid view",IconName::LayoutGrid,0usize),("List view",IconName::List,1usize),("Column view",IconName::Columns3,2usize)]
             .into_iter().enumerate().map(|(index,(label,icon,view))| {

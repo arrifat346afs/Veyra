@@ -13,6 +13,7 @@ pub fn panel(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
     } else { super::controls::rows(rows,&query,state,cx) };
     let body = div().flex().flex_col().gap(px(12.)).child(body)
         .children((state.settings_page == 1 || !query.is_empty()).then(|| super::sliders::rows(state,&query,cx)))
+        .children(((state.settings_page == 1 && query.is_empty()) || (!query.is_empty() && super::context_menu_appearance::matches(&query))).then(|| super::context_menu_appearance::view(state,cx)))
         .children(((query.is_empty() && state.settings_page == 0) || (!query.is_empty() && super::file_picker::matches(&query))).then(|| super::file_picker::view(state,cx)))
         .children(((query.is_empty() && state.settings_page == 2) || (!query.is_empty() && super::thumbnail_cache::matches(&query))).then(|| super::thumbnail_cache::view(state,cx)));
     let body = body.with_animation(

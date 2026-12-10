@@ -148,7 +148,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Video thumbnails | ✅ | Generates a video frame directly with FFmpeg; installed desktop thumbnailers remain a fallback. |
 | Document thumbnails | ✅ | Generates the first PDF page with Poppler and Office document pages with LibreOffice; installed desktop thumbnailers handle additional formats. |
 | Thumbnail caching | ✅ | Veyra cache under the XDG cache directory; clear generated previews from Behaviour settings. |
-| Quick preview with GNOME Sushi | ✅ | Space invokes GNOME Sushi through its D-Bus preview interface when available; Veyra's built-in preview is the fallback. |
+| Quick preview | ✅ | Space opens Veyra's built-in preview; left and right arrows select adjacent files and update the preview. |
 | Image preview | ✅ | Veyra Quick Preview, with zoom. |
 | PDF preview | ✅ | Multi-page preview uses Poppler when installed. |
 | Text preview | ✅ | Read-only, bounded text preview. |
@@ -164,6 +164,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Interface density | ✅ | Spacious, Comfortable, and Compact choices in Appearance settings. |
 | Settings sidebar | ✅ | Search and page navigation use icon cards with descriptions and a selected state; an icon closes the settings window. Shapes follow the saved corner radius. |
 | Material motion and corners | ✅ | File-tab selection uses a spring indicator; settings pages fade between sections, and switches animate interaction. Appearance sliders have a filled track, narrow handle, and step buttons. Corner radius follows the saved value, including 0 for square corners. |
+| Popup-menu backdrop blur | ✅ | Context menus, toolbar dropdowns (including Grid/List/Column view), location autocomplete, file-type dropdowns, and submenus share the GPU Dual Kawase blur, vibrancy, grain, and background opacity controls in Appearance preferences. The rounded blur mask replaces the backdrop without accumulating alpha or retaining sharp content; GPU regressions cover pass counts, sampling, clipping, and resizing. |
 | Sorting preferences | ✅ | Sort key, direction, and folders-first behavior are supported. |
 | Thumbnail preferences | ✅ | Thumbnail display can be toggled. |
 | Hidden-file visibility | ✅ | Toggle is available and persisted. |

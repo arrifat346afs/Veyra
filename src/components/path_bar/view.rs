@@ -5,6 +5,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, input::Input};
 use gpui_kit::prelude::*;
 use gpui_kit_assets::IconName;
 use crate::windows::MainWindow;
+use crate::components::menu_surface;
 
 fn left_inset(state: &MainWindow) -> f32 {
     if state.show_sidebar { crate::layouts::sidebar::sidebar::WIDTH } else { 12. }
@@ -93,9 +94,8 @@ pub fn suggestions_overlay(state: &MainWindow, window_width: f32, cx: &mut Conte
     let palette = cx.theme().clone();
     div().absolute().top(px(110.)).left(px(left_inset(state) + 12.)).w(px(location_width(state, window_width))).flex()
         .child(div().w_full()
-            .when(!state.path_bar.suggestions.is_empty(), |list| list
+            .when(!state.path_bar.suggestions.is_empty(), |list| menu_surface::style(list, cx)
                 .p(px(5.)).rounded(cx.theme().radius)
-                .bg(palette.muted.opacity(1.))
                 .shadow_sm().occlude())
             .children(state.path_bar.suggestions.iter().enumerate().map(|(index,path)| {
                 let target = path.clone();
@@ -104,7 +104,7 @@ pub fn suggestions_overlay(state: &MainWindow, window_width: f32, cx: &mut Conte
                 let selected = state.path_bar.highlighted == Some(index);
                 div().id(format!("path-suggestion-{index}")).w_full().px(px(12.)).py(px(9.))
                     .flex().items_center().gap(px(9.)).rounded(cx.theme().radius).cursor_pointer()
-                    .text_color(palette.foreground)
+                    .text_color(palette.popover_foreground)
                     .when(selected, |row| row.bg(palette.primary.opacity(0.38)))
                     .hover(|style| style.bg(if selected {palette.primary.opacity(0.48)} else {palette.list_hover}))
                     .child(Icon::new(IconName::Folder).size(px(16.)))

@@ -5,6 +5,10 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, butt
 use crate::windows::MainWindow;
 
 pub fn view(slider: &Entity<SliderState>, label: &'static str, cx: &mut Context<MainWindow>) -> AnyElement {
+    view_disabled(slider, label, false, cx)
+}
+
+pub fn view_disabled(slider: &Entity<SliderState>, label: &'static str, disabled: bool, cx: &mut Context<MainWindow>) -> AnyElement {
     let palette = cx.theme().clone();
     let radius = palette.radius;
     let value = slider.read(cx);
@@ -17,9 +21,9 @@ pub fn view(slider: &Entity<SliderState>, label: &'static str, cx: &mut Context<
 
     div().w_full().flex().items_center().gap(px(4.))
         .child(Button::new(format!("{label}-decrease")).label("−").accessibility_label(format!("Decrease {label}"))
-            .small().ghost().disabled(at_min)
+            .small().ghost().disabled(disabled || at_min)
             .on_click(cx.listener(move |_, _, window, cx| step_by(&decrease, -step, window, cx))))
-        .child(BaseSlider::new(slider).accessibility_label(label)
+        .child(BaseSlider::new(slider).accessibility_label(label).disabled(disabled)
             .h(px(28.)).flex().flex_1().min_w(px(0.)).items_center()
             .child(SliderTrack::new(slider).w_full().h_full().flex().items_center().cursor_pointer()
                 .child(SliderIndicator::new(slider).relative().w_full().h(px(16.))
@@ -31,7 +35,7 @@ pub fn view(slider: &Entity<SliderState>, label: &'static str, cx: &mut Context<
                         .flex().justify_center().cursor_pointer().bg(palette.muted)
                         .child(div().w(px(3.)).h_full().rounded(radius).bg(palette.primary))))))
         .child(Button::new(format!("{label}-increase")).label("+").accessibility_label(format!("Increase {label}"))
-            .small().ghost().disabled(at_max)
+            .small().ghost().disabled(disabled || at_max)
             .on_click(cx.listener(move |_, _, window, cx| step_by(&increase, step, window, cx))))
         .into_any_element()
 }

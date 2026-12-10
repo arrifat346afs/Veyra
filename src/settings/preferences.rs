@@ -18,12 +18,19 @@ pub struct Preferences {
     pub custom_theme_enabled: bool,
     pub window_opacity: usize, pub sidebar_opacity: usize,
     pub corner_radius: usize,
+    pub context_menu_blur_enabled: bool,
+    pub context_menu_blur_size: f32,
+    pub context_menu_blur_passes: u32,
+    pub context_menu_blur_vibrancy: f32,
+    pub context_menu_blur_noise: f32,
+    pub context_menu_background_opacity: f32,
 }
 impl Default for Preferences {
     fn default() -> Self { Self { show_thumbnails:true, list_view:false, column_view:false, show_hidden:false, reverse_sort:false,
         folders_first:true, sort_by:0, icon_size:112, density:1, filename_size:12,
         show_sizes:true, metadata_columns:default_metadata_columns(), case_sensitive:false, show_sidebar:true,
-        light_theme:false, home_start:false, last_location:None, last_tabs:None, last_split:None, custom_theme_path:String::new(), custom_theme_enabled:false, window_opacity:100, sidebar_opacity:100, corner_radius:8 } }
+        light_theme:false, home_start:false, last_location:None, last_tabs:None, last_split:None, custom_theme_path:String::new(), custom_theme_enabled:false, window_opacity:100, sidebar_opacity:100, corner_radius:8,
+        context_menu_blur_enabled:true, context_menu_blur_size:6., context_menu_blur_passes:4, context_menu_blur_vibrancy:0.12, context_menu_blur_noise:0.035, context_menu_background_opacity:0.65 } }
 }
 fn default_metadata_columns() -> Vec<String> { vec!["size".into(), "modified".into()] }
 fn path() -> PathBuf {
@@ -34,6 +41,14 @@ fn path() -> PathBuf {
 impl Preferences {
     /// Shared alpha for raised grey surfaces throughout the interface.
     pub fn foreground_alpha(&self) -> f32 { self.sidebar_opacity.min(100) as f32 / 100. }
+
+    fn sanitize_context_menu_appearance(&mut self) {
+        self.context_menu_blur_size = finite_clamp(self.context_menu_blur_size, 1.0, 20.0, 6.0);
+        self.context_menu_blur_passes = self.context_menu_blur_passes.clamp(1, 8);
+        self.context_menu_blur_vibrancy = finite_clamp(self.context_menu_blur_vibrancy, 0.0, 1.0, 0.12);
+        self.context_menu_blur_noise = finite_clamp(self.context_menu_blur_noise, 0.0, 0.15, 0.035);
+        self.context_menu_background_opacity = finite_clamp(self.context_menu_background_opacity, 0.0, 1.0, 0.65);
+    }
 
     pub fn load() -> Result<Self, String> {
         match fs::read(path()) {
@@ -46,6 +61,7 @@ impl Preferences {
                 if !has_custom_selection && !preferences.custom_theme_path.trim().is_empty() {
                     preferences.custom_theme_enabled = true;
                 }
+                preferences.sanitize_context_menu_appearance();
                 Ok(preferences)
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
@@ -58,5 +74,46 @@ impl Preferences {
         let bytes = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
         let temp = path.with_extension("json.tmp");
         fs::write(&temp, bytes).and_then(|_| fs::rename(temp, path)).map_err(|e| format!("Could not save settings: {e}"))
+    }
+}
+
+fn finite_clamp(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    if value.is_finite() { value.clamp(min, max) } else { fallback }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Preferences;
+
+    #[test]
+    fn old_settings_receive_context_menu_defaults_and_values_round_trip() {
+        let mut prefs: Preferences = serde_json::from_str("{}").unwrap();
+        assert!(prefs.context_menu_blur_enabled);
+        assert_eq!(prefs.context_menu_blur_size, 6.0);
+        assert_eq!(prefs.context_menu_blur_passes, 4);
+        assert_eq!(prefs.context_menu_blur_vibrancy, 0.12);
+        assert_eq!(prefs.context_menu_blur_noise, 0.035);
+        assert_eq!(prefs.context_menu_background_opacity, 0.65);
+        prefs.context_menu_blur_size = 11.0;
+        prefs.context_menu_blur_passes = 7;
+        let restored: Preferences = serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
+        assert_eq!(restored.context_menu_blur_size, 11.0);
+        assert_eq!(restored.context_menu_blur_passes, 7);
+    }
+
+    #[test]
+    fn menu_blur_preferences_are_clamped_to_supported_ranges() {
+        let mut prefs = Preferences::default();
+        prefs.context_menu_blur_size = f32::NAN;
+        prefs.context_menu_blur_passes = 99;
+        prefs.context_menu_blur_vibrancy = 2.0;
+        prefs.context_menu_blur_noise = -1.0;
+        prefs.context_menu_background_opacity = 5.0;
+        prefs.sanitize_context_menu_appearance();
+        assert_eq!(prefs.context_menu_blur_size, 6.0);
+        assert_eq!(prefs.context_menu_blur_passes, 8);
+        assert_eq!(prefs.context_menu_blur_vibrancy, 1.0);
+        assert_eq!(prefs.context_menu_blur_noise, 0.0);
+        assert_eq!(prefs.context_menu_background_opacity, 1.0);
     }
 }

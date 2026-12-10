@@ -20,6 +20,13 @@ pub fn rectangle(a: Point<Pixels>, b: Point<Pixels>) -> Bounds<Pixels> {
     Bounds::new(point(a.x.min(b.x),a.y.min(b.y)),size((a.x-b.x).abs(),(a.y-b.y).abs()))
 }
 impl Selection {
+    pub fn select_path(&mut self, path: &Path) {
+        self.selected.clear();
+        self.selected.insert(path.to_path_buf());
+        self.cursor = Some(path.to_path_buf());
+        self.anchor = Some(path.to_path_buf());
+    }
+
     pub fn select_range(&mut self, anchor: &Path, target: &Path) {
         self.selected.clear();
         let (Some(start), Some(end)) = (

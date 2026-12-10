@@ -159,7 +159,7 @@ pub(super) fn video_frame(path: &Path) -> Result<Option<Content>, String> {
     }
     Ok(Some(Content::Image {
         path: output,
-        _files: files,
+        _files: Some(files),
         description: "Video still frame · Open the file for playback".into(),
     }))
 }

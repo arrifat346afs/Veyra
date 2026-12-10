@@ -23,9 +23,6 @@ pub fn toggle(state: &mut MainWindow, _window: &mut Window, cx: &mut Context<Mai
     if !path.is_file() {
         return;
     }
-    if quick_preview::show_with_sushi(&path) {
-        return;
-    }
     if let Some(handle) = state.quick_preview.window.take() {
         let closed = handle
             .update(cx, |_, window, _| window.remove_window())
@@ -66,6 +63,7 @@ pub fn toggle(state: &mut MainWindow, _window: &mut Window, cx: &mut Context<Mai
                 });
                 let mut preview = QuickPreview {
                     path: preview_path,
+                    owner: preview_owner.downgrade(),
                     content: None,
                     page_image: None,
                     page: 1,
@@ -96,6 +94,7 @@ pub fn toggle(state: &mut MainWindow, _window: &mut Window, cx: &mut Context<Mai
 }
 struct QuickPreview {
     path: PathBuf,
+    owner: WeakEntity<MainWindow>,
     content: Option<Content>,
     page_image: Option<PathBuf>,
     page: u32,
@@ -107,6 +106,17 @@ struct QuickPreview {
     _task: Option<Task<()>>,
 }
 impl QuickPreview {
+    fn load_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.path = path;
+        self.content = None;
+        self.page_image = None;
+        self.page = 1;
+        self.busy = true;
+        self.error = None;
+        self.load(cx);
+        cx.notify();
+    }
+
     fn load(&mut self, cx: &mut Context<Self>) {
         let path = self.path.clone();
         let executor = cx.background_executor().clone();
@@ -285,12 +295,21 @@ impl Render for QuickPreview {
                         }
                         cx.stop_propagation();
                     }
-                    "left" => {
-                        view.page(view.page.saturating_sub(1), cx);
-                        cx.stop_propagation();
-                    }
-                    "right" => {
-                        view.page(view.page.saturating_add(1), cx);
+                    "left" | "right" => {
+                        let direction = if event.keystroke.key == "left" { -1isize } else { 1 };
+                        let current = view.path.clone();
+                        let next = view.owner.update(cx, |state, cx| {
+                            let visible = &state.selection.visible;
+                            let index = visible.iter().position(|path| path == &current)?;
+                            let next = index.checked_add_signed(direction)?;
+                            let path = visible.get(next)?.clone();
+                            state.selection.select_path(&path);
+                            cx.notify();
+                            Some(path)
+                        });
+                        if let Ok(Some(path)) = next {
+                            view.load_path(path, cx);
+                        }
                         cx.stop_propagation();
                     }
                     _ => {}

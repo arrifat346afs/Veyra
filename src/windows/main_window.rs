@@ -33,6 +33,7 @@ pub struct MainWindow {
     pub(crate) thumbnail_generation: u64,
     pub(crate) selection: crate::selection::Selection,
     pub(crate) settings_sliders: Vec<Entity<gpui_kit::component::slider::SliderState>>,
+    pub(crate) menu_appearance_sliders: Vec<Entity<gpui_kit::component::slider::SliderState>>,
     pub(crate) preferences: crate::settings::preferences::Preferences,
     pub(crate) settings_window: Option<AnyWindowHandle>,
     pub(crate) settings_page: usize,
@@ -100,6 +101,7 @@ impl MainWindow {
             let (preferences, settings_error) = match crate::settings::preferences::Preferences::load() {
                 Ok(p)=>(p,None), Err(e)=>(Default::default(),Some(e))
             };
+            crate::settings::context_menu_appearance::sync(&preferences, cx);
             gpui_kit::component::Theme::change(if preferences.light_theme {gpui_kit::component::ThemeMode::Light} else {gpui_kit::component::ThemeMode::Dark}, Some(window), cx);
             if preferences.custom_theme_enabled && !preferences.custom_theme_path.is_empty() {
                 if let Err(error) = crate::settings::theme::apply(&preferences.custom_theme_path, cx) { eprintln!("{error}"); }
@@ -210,9 +212,10 @@ impl MainWindow {
                     crate::picker::Picker {request,filename,error:None}
                 });
                 let settings_sliders = crate::settings::sliders::create(&preferences,cx);
+                let menu_appearance_sliders = crate::settings::context_menu_appearance::create(&preferences,cx);
                 let theme_watch = crate::settings::theme_watch::start(cx);
                 let directory_watch = super::directory_watch::start(cx);
-                Self { split_view, terminal:None, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), thumbnail_cache:Default::default(), google_drive:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, connect_dialog:None, place_busy:false, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, selection: Default::default(), settings_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
+                Self { split_view, terminal:None, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), thumbnail_cache:Default::default(), google_drive:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, connect_dialog:None, place_busy:false, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, selection: Default::default(), settings_sliders, menu_appearance_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
                     focus, current_dir: current_dir.clone(), entries, error, search, search_results:vec![], search_request:0, back_history: vec![], forward_history: vec![], tabs, list_view: preferences.list_view, column_view: preferences.column_view, column_paths: vec![current_dir], expanded_folders: HashMap::new(), view_menu_open:false, reverse_sort: preferences.reverse_sort, show_sidebar: preferences.show_sidebar, show_hidden: preferences.show_hidden, custom_theme_path, preferences }
             });
             if view.read(cx).picker.is_none() {
@@ -224,6 +227,7 @@ impl MainWindow {
     }
 
     pub(crate) fn apply_preferences(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        crate::settings::context_menu_appearance::sync(&self.preferences, cx);
         self.list_view=self.preferences.list_view;
         self.column_view=self.preferences.column_view;
         if self.column_view { self.column_paths=vec![self.current_dir.clone()]; }

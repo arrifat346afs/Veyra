@@ -26,3 +26,9 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 roxmltree = "0.21"
 tempfile = "3"
 vt100 = "0.18.1"
+
+[patch.crates-io]
+gpui-pre = { path = "vendor/gpui-pre" }
+gpui-pre-wgpu = { path = "vendor/gpui-pre-wgpu" }
+gpui-component = { path = "vendor/gpui-component" }
+

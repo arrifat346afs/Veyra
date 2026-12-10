@@ -13,12 +13,12 @@ use std::{
 pub enum Content {
     Image {
         path: PathBuf,
-        _files: Arc<tempfile::TempDir>,
+        _files: Option<Arc<tempfile::TempDir>>,
         description: String,
     },
     Video {
         path: PathBuf,
-        _files: Arc<tempfile::TempDir>,
+        _files: Option<Arc<tempfile::TempDir>>,
         description: String,
     },
     Audio {
@@ -36,25 +36,6 @@ pub enum Content {
     Info {
         description: String,
     },
-}
-
-/// Ask GNOME Sushi to show the file; the caller can fall back to Veyra's viewer.
-pub fn show_with_sushi(path: &Path) -> bool {
-    let Ok(connection) = zbus::blocking::Connection::session() else {
-        return false;
-    };
-    let Ok(proxy) = zbus::blocking::Proxy::new(
-        &connection,
-        "org.gnome.NautilusPreviewer",
-        "/org/gnome/NautilusPreviewer",
-        "org.gnome.NautilusPreviewer2",
-    ) else {
-        return false;
-    };
-    let Ok(uri) = url::Url::from_file_path(path) else {
-        return false;
-    };
-    proxy.call::<_, _, ()>("ShowFile", &(uri.as_str(), "veyra", true)).is_ok()
 }
 
 pub fn prepare(path: &Path) -> Result<Content, String> {
@@ -88,44 +69,23 @@ pub fn prepare(path: &Path) -> Result<Content, String> {
         }
     }
     if extension == "svg" || mime.type_() == mime_guess::mime::IMAGE {
-        let files = workspace()?;
-        let output = files.path().join("image.png");
         if extension == "svg" {
             if metadata.len() > 16 * 1024 * 1024 {
                 return Err("This SVG is too large for Quick Preview.".into());
             }
+            let files = workspace()?;
             let output = files.path().join("image.svg");
             fs::copy(path, &output).map_err(|e| e.to_string())?;
             return Ok(Content::Image {
                 path: output,
-                _files: files,
+                _files: Some(files),
                 description: "SVG image".into(),
             });
         }
-        let reader = image::ImageReader::open(path).map_err(|e| e.to_string())?;
-        let mut reader = reader.with_guessed_format().map_err(|e| e.to_string())?;
-        let mut limits = image::Limits::default();
-        limits.max_alloc = Some(256 * 1024 * 1024);
-        limits.max_image_width = Some(32768);
-        limits.max_image_height = Some(32768);
-        reader.limits(limits);
-        let mut decoder = reader
-            .into_decoder()
-            .map_err(|e| format!("Could not decode image: {e}"))?;
-        use image::ImageDecoder;
-        let dimensions = decoder.dimensions();
-        let orientation = decoder
-            .orientation()
-            .unwrap_or(image::metadata::Orientation::NoTransforms);
-        let mut image = image::DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
-        image.apply_orientation(orientation);
-        image
-            .thumbnail(2400, 2400)
-            .save_with_format(&output, image::ImageFormat::Png)
-            .map_err(|e| e.to_string())?;
+        let dimensions = image::image_dimensions(path).map_err(|e| e.to_string())?;
         return Ok(Content::Image {
-            path: output,
-            _files: files,
+            path: path.to_owned(),
+            _files: None,
             description: format!("{} × {} pixels", dimensions.0, dimensions.1),
         });
     }
@@ -190,7 +150,7 @@ fn workspace() -> Result<Arc<tempfile::TempDir>, String> {
 mod tests {
     use super::*;
     #[test]
-    fn images_are_bounded_and_temporary_files_live_only_as_long_as_the_preview() {
+    fn raster_image_previews_use_the_original_file_without_creating_a_temporary_copy() {
         let root = tempfile::tempdir().unwrap();
         let input = root.path().join("image #1.png");
         image::RgbaImage::from_pixel(3000, 1200, image::Rgba([40, 90, 120, 255]))
@@ -206,11 +166,9 @@ mod tests {
         else {
             panic!("Expected an image");
         };
-        assert_eq!(image::image_dimensions(path).unwrap(), (2400, 960));
-        let generated = files.path().to_owned();
-        assert!(generated.exists());
-        drop(content);
-        assert!(!generated.exists());
+        assert_eq!(image::image_dimensions(path).unwrap(), (3000, 1200));
+        assert_eq!(path, &input.canonicalize().unwrap());
+        assert!(files.is_none());
         assert_eq!(fs::read(input).unwrap(), original);
     }
     #[test]
