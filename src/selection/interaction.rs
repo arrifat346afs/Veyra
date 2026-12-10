@@ -58,7 +58,7 @@ pub fn area(body: AnyElement, selection: &Selection, picker: bool, side: usize, 
     let area = div().id("selection-area").relative().flex_1().min_h(px(0.)).w_full().overflow_hidden()
         .on_drop(cx.listener(move |state, paths: &ExternalPaths, window, cx| {
             crate::windows::split_view::activate(state, side, window, cx);
-            if state.picker.is_none() && !crate::context_menu::files::is_trash_location(&state.current_dir) {
+            if state.picker.is_none() && !crate::services::trash::is_trash_location(&state.current_dir) {
                 crate::context_menu::actions::copy_paths_to(paths.paths().to_vec(), state.current_dir.clone(), state, window, cx);
             }
         }))

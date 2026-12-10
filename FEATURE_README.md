@@ -68,7 +68,7 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | Icon zoom controls | ✅ | Adjustable content icon size, including keyboard shortcuts. |
 | File thumbnails | ✅ | Images/GIFs are decoded internally; SVG, video, PDF and Office documents have direct renderers, with registered desktop thumbnailers for additional formats. Previews retain their source aspect ratio within the icon size; navigating away releases decoded previews when only one window is open. |
 | Custom folder icons | ✅ | Choose an image in Veyra's file picker or reset the icon from a folder's context menu; choices persist per folder. |
-| File type icons | ✅ | Uses Papirus icons selected from the system MIME database, with generic fallbacks. |
+| File type icons | ✅ | Uses Papirus icons selected from the system MIME database, with generic fallbacks. Icon lookup and loading are separate from generated thumbnails. |
 | File sorting | ✅ | Name, size, modified time, or type. |
 | Reverse sorting | ✅ | Sort direction toggle. |
 | Folders-first sorting | ✅ | Preference. |

@@ -40,19 +40,14 @@ impl Asset for ThumbnailAsset {
         async move { workers::generate(source).await }
     }
 }
-/// Show the themed icon while loading and whenever a provider cannot preview the file.
-pub fn preview(path: &std::path::Path, icon: PathBuf, enabled: bool, size: f32, generation: u64) -> AnyElement {
-    let source = enabled.then(|| Source::new(path.to_path_buf(), generation));
-    let fallback: Resource = icon.into();
-    let image = ImageSource::Custom(Arc::new(move |window,cx| {
-        if let Some(source)=&source {
-            if let Some(Some(path)) = window.use_asset::<ThumbnailAsset>(source,cx) {
-                if let Some(Ok(image)) = window.use_asset::<ImgResourceLoader>(&Resource::from(path),cx) {return Some(Ok(image));}
-            }
-        }
-        window.use_asset::<ImgResourceLoader>(&fallback,cx)
-    }));
-    img(image).max_w(px(size)).max_h(px(size)).object_fit(ObjectFit::Contain).into_any_element()
+/// Load a generated preview, if one is ready. Icon fallback belongs to file_icon.
+pub(crate) fn load_image(path: &std::path::Path, generation: u64, window: &mut Window, cx: &mut App)
+    -> Option<Result<Arc<RenderImage>, ImageCacheError>>
+{
+    let source = Source::new(path.to_path_buf(), generation);
+    let thumbnail = window.use_asset::<ThumbnailAsset>(&source, cx)??;
+    window.use_asset::<ImgResourceLoader>(&Resource::from(thumbnail), cx)
+        .and_then(Result::ok).map(Ok)
 }
 
 #[cfg(test)]

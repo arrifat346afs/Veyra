@@ -129,9 +129,9 @@ pub fn paste_resolving(
                     ConflictPolicy::Skip => { progress(index + 1, sources.len(), source); continue; },
                     ConflictPolicy::KeepBoth => target = duplicate_name(directory, name),
                     ConflictPolicy::Replace => {
-                        if let Err(error) = trash(std::slice::from_ref(&target)) {
+                        if let Err(error) = crate::services::trash::trash(std::slice::from_ref(&target)) {
                             for created in &receipt.created { let _ = delete(std::slice::from_ref(created)); }
-                            let _ = restore_originals(&receipt.replaced);
+                            let _ = crate::services::trash::restore_originals(&receipt.replaced);
                             return Err(error);
                         }
                         receipt.replaced.push(target.clone());
@@ -144,7 +144,7 @@ pub fn paste_resolving(
             else { copy_staged(source, &target) };
         if let Err(error) = result {
             for created in &receipt.created { let _ = delete(std::slice::from_ref(created)); }
-            let _ = restore_originals(&receipt.replaced);
+            let _ = crate::services::trash::restore_originals(&receipt.replaced);
             return Err(error);
         }
         receipt.pairs.push((source.clone(), target.clone()));
@@ -169,9 +169,9 @@ pub fn move_resolving(sources: &[PathBuf], directory: &Path, policy: ConflictPol
                 ConflictPolicy::Skip => { progress(index + 1, sources.len(), source); continue; },
                 ConflictPolicy::KeepBoth => target = duplicate_name(directory, name),
                 ConflictPolicy::Replace => {
-                    if let Err(error) = trash(std::slice::from_ref(&target)) {
+                    if let Err(error) = crate::services::trash::trash(std::slice::from_ref(&target)) {
                         for (from, to) in moved.iter().rev() { let _ = move_exact(to, from); }
-                        let _ = restore_originals(&replaced);
+                        let _ = crate::services::trash::restore_originals(&replaced);
                         return Err(error);
                     }
                     replaced.push(target.clone());
@@ -179,12 +179,12 @@ pub fn move_resolving(sources: &[PathBuf], directory: &Path, policy: ConflictPol
             }
         }
         if source.is_dir() && target.starts_with(source) {
-            let _ = restore_originals(&replaced);
+            let _ = crate::services::trash::restore_originals(&replaced);
             return Err(io::Error::other("Cannot move a folder into itself or one of its subfolders"));
         }
         if let Err(error) = move_exact(source, &target) {
             for (from, to) in moved.iter().rev() { let _ = move_exact(to, from); }
-            let _ = restore_originals(&replaced);
+            let _ = crate::services::trash::restore_originals(&replaced);
             return Err(error);
         }
         moved.push((source.clone(), target));
@@ -406,26 +406,6 @@ pub fn delete_with_progress(paths: &[PathBuf], progress: &mut dyn FnMut(usize, u
     }
     Ok(())
 }
-pub fn trash(paths: &[PathBuf]) -> io::Result<()> {
-    trash_with_progress(paths, &mut |_, _, _| {})
-}
-
-pub fn trash_with_progress(paths: &[PathBuf], progress: &mut dyn FnMut(usize, usize, &Path)) -> io::Result<()> {
-    // GIO implements the desktop trash spec, including mounted volumes.
-    for (index, path) in paths.iter().enumerate() {
-        progress(index, paths.len(), path);
-        let output = std::process::Command::new("gio").arg("trash").arg("--").arg(path).output()?;
-        if !output.status.success() {
-            return Err(io::Error::other(String::from_utf8_lossy(&output.stderr).trim().to_owned()));
-        }
-        progress(index + 1, paths.len(), path);
-    }
-    Ok(())
-}
-
-pub const TRASH_URI: &str = "trash:///";
-static TRASH_ACCESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 #[derive(Clone)]
 pub enum HistoryAction {
     Remove(Vec<PathBuf>),
@@ -451,7 +431,7 @@ pub fn apply_history_action(action: &HistoryAction) -> io::Result<()> {
         HistoryAction::Remove(paths) => {
             for path in paths {
                 if path.to_string_lossy().starts_with("trash://") {
-                    delete_trash_file(&gio::File::for_uri(&path.to_string_lossy()))?;
+                    crate::services::trash::delete_trash_file(&gio::File::for_uri(&path.to_string_lossy()))?;
                 } else {
                     delete(&[path.clone()])?;
                 }
@@ -481,8 +461,8 @@ pub fn apply_history_action(action: &HistoryAction) -> io::Result<()> {
             .map_err(io::Error::other),
         HistoryAction::Extract { archive, destination } => crate::services::archives::extract(archive, destination)
             .map_err(io::Error::other),
-        HistoryAction::Trash(paths) => trash(paths),
-        HistoryAction::Restore(paths) => restore_originals(paths),
+        HistoryAction::Trash(paths) => crate::services::trash::trash(paths),
+        HistoryAction::Restore(paths) => crate::services::trash::restore_originals(paths),
         HistoryAction::Sequence(actions) => {
             for action in actions { apply_history_action(action)?; }
             Ok(())
@@ -518,131 +498,6 @@ fn move_exact(source: &Path, destination: &Path) -> io::Result<()> {
         }
         Err(error) => Err(error),
     }
-}
-
-pub fn restore_originals(originals: &[PathBuf]) -> io::Result<()> {
-    restore_originals_with_progress(originals, &mut |_, _, _| {})
-}
-
-pub fn restore_originals_with_progress(originals: &[PathBuf], progress: &mut dyn FnMut(usize, usize, &Path)) -> io::Result<()> {
-    use gio::prelude::*;
-    let entries = read_trash()?;
-    for (index, original) in originals.iter().enumerate() {
-        progress(index, originals.len(), original);
-        let original_name = original.to_string_lossy();
-        let trashed = entries.iter().find_map(|entry| {
-            let file = gio::File::for_uri(&entry.to_string_lossy());
-            let info = file
-                .query_info("trash::orig-path", gio::FileQueryInfoFlags::NONE, None::<&gio::Cancellable>)
-                .ok()?;
-            (info.attribute_byte_string("trash::orig-path").as_deref() == Some(original_name.as_ref()))
-                .then_some(file)
-        }).ok_or_else(|| io::Error::other(format!("No Trash entry for {}", original.display())))?;
-        trashed
-            .move_(&gio::File::for_path(original), gio::FileCopyFlags::NONE, None::<&gio::Cancellable>, None)
-            .map_err(|error| io::Error::other(error.to_string()))?;
-        progress(index + 1, originals.len(), original);
-    }
-    Ok(())
-}
-
-pub fn is_trash_location(path: &Path) -> bool {
-    path == Path::new(TRASH_URI)
-}
-
-/// Return trash children as GIO URIs so the trash backend remains in control
-/// of files from both the home trash and mounted-volume trash locations.
-pub fn read_trash() -> io::Result<Vec<PathBuf>> {
-    use gio::prelude::*;
-    let _access = TRASH_ACCESS.lock().unwrap();
-    let trash = gio::File::for_uri(TRASH_URI);
-    let enumerator = trash
-        .enumerate_children("standard::name", gio::FileQueryInfoFlags::NONE, None::<&gio::Cancellable>)
-        .map_err(|error| io::Error::other(error.to_string()))?;
-    let mut entries = Vec::new();
-    while let Some(info) = enumerator
-        .next_file(None::<&gio::Cancellable>)
-        .map_err(|error| io::Error::other(error.to_string()))?
-    {
-        let child = trash.child(&info.name());
-        entries.push(PathBuf::from(child.uri().as_str()));
-    }
-    entries.sort();
-    Ok(entries)
-}
-
-#[cfg(test)]
-pub fn restore_from_trash(paths: &[PathBuf]) -> io::Result<()> {
-    let originals = originals_for_trash(paths)?;
-    restore_originals(&originals)
-}
-
-pub fn originals_for_trash(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
-    use gio::prelude::*;
-    paths.iter().map(|path| {
-        let trashed = gio::File::for_uri(&path.to_string_lossy());
-        let info = trashed
-            .query_info("trash::orig-path", gio::FileQueryInfoFlags::NONE, None::<&gio::Cancellable>)
-            .map_err(|error| io::Error::other(error.to_string()))?;
-        let original = info
-            .attribute_byte_string("trash::orig-path")
-            .ok_or_else(|| io::Error::other("Trash entry has no original location"))?;
-        Ok(PathBuf::from(original.as_str()))
-    }).collect()
-}
-
-#[cfg(test)]
-pub fn empty_trash() -> io::Result<()> {
-    empty_trash_with_progress(&mut |_, _, _| {})
-}
-
-pub fn empty_trash_with_progress(progress: &mut dyn FnMut(usize, usize, &Path)) -> io::Result<()> {
-    empty_trash_with_command(progress, Path::new("gio"))
-}
-
-fn empty_trash_with_command(progress: &mut dyn FnMut(usize, usize, &Path), command: &Path) -> io::Result<()> {
-    // The directory watcher must not enumerate GVfs Trash while it is being emptied.
-    let _access = TRASH_ACCESS.lock().unwrap();
-    let trash = Path::new(TRASH_URI);
-    progress(0, 1, trash);
-    let output = std::process::Command::new(command).args(["trash", "--empty"]).output()?;
-    if !output.status.success() {
-        return Err(io::Error::other(String::from_utf8_lossy(&output.stderr).trim().to_owned()));
-    }
-    progress(1, 1, trash);
-    Ok(())
-}
-
-#[cfg(test)]
-pub fn delete_from_trash(paths: &[PathBuf]) -> io::Result<()> {
-    delete_from_trash_with_progress(paths, &mut |_, _, _| {})
-}
-
-pub fn delete_from_trash_with_progress(paths: &[PathBuf], progress: &mut dyn FnMut(usize, usize, &Path)) -> io::Result<()> {
-    for (index, path) in paths.iter().enumerate() {
-        progress(index, paths.len(), path);
-        delete_trash_file(&gio::File::for_uri(&path.to_string_lossy()))?;
-        progress(index + 1, paths.len(), path);
-    }
-    Ok(())
-}
-
-fn delete_trash_file(file: &gio::File) -> io::Result<()> {
-    use gio::prelude::*;
-    if let Ok(enumerator) = file.enumerate_children(
-        "standard::type,standard::name",
-        gio::FileQueryInfoFlags::NONE,
-        None::<&gio::Cancellable>,
-    ) {
-        while let Some(info) = enumerator
-            .next_file(None::<&gio::Cancellable>)
-            .map_err(|error| io::Error::other(error.to_string()))?
-        {
-            delete_trash_file(&file.child(&info.name()))?;
-        }
-    }
-    file.delete(None::<&gio::Cancellable>)
-        .map_err(|error| io::Error::other(error.to_string()))
 }
 
 #[cfg(test)]
@@ -792,34 +647,5 @@ mod tests {
         assert_eq!(fs::read_to_string(source.join("nested/file.txt")).unwrap(), "content");
     }
 
-    #[test]
-    fn empty_trash_waits_for_enumeration_to_finish() {
-        use std::{os::unix::fs::PermissionsExt, sync::mpsc, time::{Duration, Instant}};
-        let temp = Directory::new();
-        let command = temp.0.join("gio-stub");
-        let started = temp.0.join("started");
-        let release = temp.0.join("release");
-        fs::write(&command, format!(
-            "#!/bin/sh\ntouch '{}'\nwhile [ ! -e '{}' ]; do sleep 0.01; done\n",
-            started.display(), release.display()
-        )).unwrap();
-        fs::set_permissions(&command, fs::Permissions::from_mode(0o755)).unwrap();
-        let empty = std::thread::spawn(move || empty_trash_with_command(&mut |_, _, _| {}, &command));
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !started.exists() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(10)); }
-        assert!(started.exists(), "empty command did not start");
-        let (ready_tx, ready_rx) = mpsc::channel();
-        let (done_tx, done_rx) = mpsc::channel();
-        let enumeration = std::thread::spawn(move || {
-            ready_tx.send(()).unwrap();
-            let result = read_trash();
-            done_tx.send(result).unwrap();
-        });
-        ready_rx.recv().unwrap();
-        let blocked = done_rx.recv_timeout(Duration::from_millis(100)).is_err();
-        fs::write(release, "").unwrap();
-        empty.join().unwrap().unwrap();
-        enumeration.join().unwrap();
-        assert!(blocked, "Trash enumeration ran while emptying was active");
-    }
+
 }

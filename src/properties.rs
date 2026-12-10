@@ -56,8 +56,8 @@ pub fn view(path: &Path, state: &MainWindow, cx: &mut Context<MainWindow>) -> An
     let kind = if metadata.as_ref().is_some_and(|meta| meta.file_type().is_symlink()) { "Symbolic link".to_owned() }
         else if is_directory { "Folder".into() }
         else { mime.as_ref().map(|value| friendly_type(path, value)).unwrap_or_else(|| "File".into()) };
-    let preview_icon = Path::new(&crate::layouts::content::content::papirus_icon(path, is_directory)).to_path_buf();
-    let preview = crate::thumbnails::preview(path, preview_icon, true, 88., state.thumbnail_generation);
+    let preview_icon = Path::new(&crate::components::file_icon::papirus_icon(path, is_directory)).to_path_buf();
+    let preview = crate::components::file_visual::view(path, preview_icon, true, 88., state.thumbnail_generation);
     let image_dimensions = (!is_directory).then(|| image::image_dimensions(path).ok()).flatten();
     let (owner, group) = metadata.as_ref().map(system::owner_group).unwrap_or_else(|| ("Unavailable".into(), "Unavailable".into()));
     let mode = {

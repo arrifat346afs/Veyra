@@ -134,7 +134,7 @@ impl MainWindow {
                     if !query.is_empty() {
                         if root == crate::services::navigation::recent_location()
                             || root == crate::services::navigation::starred_location()
-                            || crate::context_menu::files::is_trash_location(&root) {
+                            || crate::services::trash::is_trash_location(&root) {
                             state.search_results = crate::search::filter_entries(&state.entries, &query, case_sensitive, show_hidden);
                             cx.notify();
                             return;
@@ -343,7 +343,7 @@ impl MainWindow {
     }
 
     pub(crate) fn reconcile_entries_after_operation(&mut self) {
-        if crate::context_menu::files::is_trash_location(&self.current_dir) {
+        if crate::services::trash::is_trash_location(&self.current_dir) {
             let (entries, error) = read_directory(&self.current_dir);
             self.entries = entries;
             self.error = error;
@@ -371,8 +371,8 @@ pub(crate) fn read_directory(path: &PathBuf) -> (Vec<PathBuf>, Option<String>) {
     if path == &crate::services::navigation::starred_location() {
         return (crate::services::navigation::starred().into_iter().filter(|p| p.exists()).collect(), None);
     }
-    if crate::context_menu::files::is_trash_location(path) {
-        return match crate::context_menu::files::read_trash() {
+    if crate::services::trash::is_trash_location(path) {
+        return match crate::services::trash::read_trash() {
             Ok(entries) => (entries, None),
             Err(error) => (Vec::new(), Some(format!("Trash: {error}"))),
         };

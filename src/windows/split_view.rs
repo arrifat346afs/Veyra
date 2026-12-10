@@ -107,7 +107,7 @@ pub(crate) fn restorable(path: &Path) -> bool {
     path.is_dir()
         || path == crate::services::navigation::recent_location()
         || path == crate::services::navigation::starred_location()
-        || crate::context_menu::files::is_trash_location(path)
+        || crate::services::trash::is_trash_location(path)
 }
 
 impl SplitView {

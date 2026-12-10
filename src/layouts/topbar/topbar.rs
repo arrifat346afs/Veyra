@@ -9,7 +9,7 @@ pub fn topbar(state: &MainWindow, window: &mut Window, cx: &mut Context<MainWind
         .px(px(12.)).py(px(12.))
         .child(menu::sidebar_toggle(state.preferences.foreground_alpha(), cx))
         .child(navigation::navigation(state, cx))
-        .when(crate::context_menu::files::is_trash_location(&state.current_dir), |bar| {
+        .when(crate::services::trash::is_trash_location(&state.current_dir), |bar| {
             bar.child(super::button::button("empty-trash", IconName::Trash, "Empty Trash…", state.preferences.foreground_alpha(), cx)
                 .on_click(cx.listener(|state, _, window, cx| {
                     crate::context_menu::actions::run(crate::context_menu::actions::Command::EmptyTrash, state, window, cx);

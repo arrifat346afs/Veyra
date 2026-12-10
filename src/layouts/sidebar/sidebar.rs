@@ -32,7 +32,7 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
     let mounted_locations = crate::places::discover();
     let mut destinations = vec![PathBuf::from("/"), home.clone(),
         crate::services::navigation::recent_location(), crate::services::navigation::starred_location(),
-        PathBuf::from(crate::context_menu::files::TRASH_URI), crate::settings::google_drive::mount_path()];
+        PathBuf::from(crate::services::trash::TRASH_URI), crate::settings::google_drive::mount_path()];
     destinations.extend(["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"].map(|name| home.join(name)));
     destinations.extend(saved_bookmarks.iter().map(|bookmark| bookmark.path.clone()));
     destinations.extend(mounted_locations.iter().filter_map(|place| place.path().map(Path::to_path_buf)));
@@ -60,7 +60,7 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
     if let Some(place) = crate::settings::google_drive::sidebar_place(highlighted, cx) {
         places.push(place);
     }
-    places.push(("place:trash".into(), "Trash".into(), location_row("Trash", IconName::Trash, PathBuf::from(crate::context_menu::files::TRASH_URI), highlighted, cx).into_any_element()));
+    places.push(("place:trash".into(), "Trash".into(), location_row("Trash", IconName::Trash, PathBuf::from(crate::services::trash::TRASH_URI), highlighted, cx).into_any_element()));
     for bookmark in saved_bookmarks {
         let key = format!("bookmark:{}", bookmark.path.display());
         let label = bookmark.name.clone();
@@ -136,7 +136,7 @@ fn location_row(label: &'static str, icon: IconName, path: PathBuf,
                 current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoElement {
     let external_drop_destination = path.clone();
     let internal_drop_destination = path.clone();
-    let is_trash = crate::context_menu::files::is_trash_location(&path);
+    let is_trash = crate::services::trash::is_trash_location(&path);
     let selected = current_dir == path;
     let palette = cx.theme().clone();
     let foreground = palette.foreground;

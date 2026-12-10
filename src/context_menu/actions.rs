@@ -218,11 +218,11 @@ pub fn run(
                 return;
             }
             if paths.iter().all(|path| path.to_string_lossy().starts_with("trash://")) {
-                perform_progress_recorded(state, window, cx, move |progress| files::delete_from_trash_with_progress(&paths, progress).map(|()| None).map_err(|e| e.to_string()));
+                perform_progress_recorded(state, window, cx, move |progress| crate::services::trash::delete_from_trash_with_progress(&paths, progress).map(|()| None).map_err(|e| e.to_string()));
                 return;
             }
             perform_progress_recorded(state, window, cx, move |progress| {
-                files::trash_with_progress(&paths, progress).map(|()| Some(files::HistoryRecord {
+                crate::services::trash::trash_with_progress(&paths, progress).map(|()| Some(files::HistoryRecord {
                     undo: files::HistoryAction::Restore(paths.clone()),
                     redo: files::HistoryAction::Trash(paths),
                 })).map_err(|e| e.to_string())
@@ -232,8 +232,8 @@ pub fn run(
             let paths = selected(state);
             if paths.is_empty() { return; }
             perform_progress_recorded(state, window, cx, move |progress| {
-                let originals = files::originals_for_trash(&paths).map_err(|e| e.to_string())?;
-                files::restore_originals_with_progress(&originals, progress).map_err(|e| e.to_string())?;
+                let originals = crate::services::trash::originals_for_trash(&paths).map_err(|e| e.to_string())?;
+                crate::services::trash::restore_originals_with_progress(&originals, progress).map_err(|e| e.to_string())?;
                 Ok(Some(files::HistoryRecord {
                     undo: files::HistoryAction::Trash(originals.clone()),
                     redo: files::HistoryAction::Restore(originals),
@@ -547,12 +547,12 @@ pub fn resolve_link_conflict_choice(
     }
     perform_progress_recorded(state, window, cx, move |progress| {
         let replaced = if matches!(policy, files::ConflictPolicy::Replace) && source != destination {
-            files::trash_with_progress(std::slice::from_ref(&destination), progress).map_err(|error| error.to_string())?;
+            crate::services::trash::trash_with_progress(std::slice::from_ref(&destination), progress).map_err(|error| error.to_string())?;
             vec![destination.clone()]
         } else { Vec::new() };
         progress(0, 1, &destination);
         if let Err(error) = files::create_link(&source, &destination) {
-            let _ = files::restore_originals(&replaced);
+            let _ = crate::services::trash::restore_originals(&replaced);
             return Err(error.to_string());
         }
         progress(1, 1, &destination);
@@ -586,12 +586,12 @@ pub fn resolve_rename_conflict_choice(
     }
     perform_progress_recorded(state, window, cx, move |progress| {
         let replaced = if matches!(policy, files::ConflictPolicy::Replace) {
-            files::trash_with_progress(std::slice::from_ref(&destination), progress).map_err(|error| error.to_string())?;
+            crate::services::trash::trash_with_progress(std::slice::from_ref(&destination), progress).map_err(|error| error.to_string())?;
             vec![destination.clone()]
         } else { Vec::new() };
         progress(0, 1, &source);
         if let Err(error) = files::rename(&source, &destination) {
-            let _ = files::restore_originals(&replaced);
+            let _ = crate::services::trash::restore_originals(&replaced);
             return Err(error.to_string());
         }
         progress(1, 1, &destination);

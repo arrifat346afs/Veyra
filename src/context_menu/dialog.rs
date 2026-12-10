@@ -250,7 +250,7 @@ pub fn submit(state: &mut MainWindow, window: &mut Window, cx: &mut Context<Main
             }
             Kind::CreateArchive { .. } | Kind::ExtractArchive { .. } => Ok(None),
             Kind::Delete(paths) => super::files::delete_with_progress(&paths, progress).map(|()| None),
-            Kind::EmptyTrash => super::files::empty_trash_with_progress(progress).map(|()| None),
+            Kind::EmptyTrash => crate::services::trash::empty_trash_with_progress(progress).map(|()| None),
             Kind::Conflicts { .. } => Ok(None),
             Kind::LinkConflict { .. } => Ok(None),
             Kind::RenameConflict { .. } => Ok(None),

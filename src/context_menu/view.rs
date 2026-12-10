@@ -72,7 +72,7 @@ fn attach_to(
         paths.sort();
         let busy = state.file_operation_busy;
         let hidden = state.show_hidden;
-        let in_trash = super::files::is_trash_location(&state.current_dir);
+        let in_trash = crate::services::trash::is_trash_location(&state.current_dir);
         if busy {
             return menu.min_w(px(252.)).item(label("Working…").disabled(true));
         }

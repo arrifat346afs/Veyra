@@ -5,3 +5,4 @@ pub mod applications;
 pub mod quick_preview;
 pub mod folder_icons;
 pub mod archives;
+pub mod trash;

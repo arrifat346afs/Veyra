@@ -41,7 +41,7 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
 }
 
 fn breadcrumbs(state: &MainWindow, surface: Hsla, cx: &mut Context<MainWindow>) -> AnyElement {
-    if crate::context_menu::files::is_trash_location(&state.current_dir) {
+    if crate::services::trash::is_trash_location(&state.current_dir) {
         let selected = cx.theme().primary;
         return div().flex().items_center().px(px(8.)).py(px(4.))
             .rounded(cx.theme().radius).bg(selected.opacity(0.20)).text_color(selected)
