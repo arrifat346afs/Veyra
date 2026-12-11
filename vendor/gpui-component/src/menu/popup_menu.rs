@@ -1450,7 +1450,11 @@ impl PopupMenu {
             } => {
                 let show_link_icon = *is_link && self.external_link_icon;
                 let action = action.as_ref().map(|action| action.boxed_clone());
-                let key = self.render_key_binding(action, window, cx);
+                let key = self.render_key_binding(action, window, cx).map(|key| {
+                    key.when(selected && !disabled, |key| {
+                        key.text_color(cx.theme().primary_foreground)
+                    })
+                });
 
                 this.when(!disabled, |this| {
                     this.on_click(cx.listener(move |this, event, window, cx| {
@@ -1482,11 +1486,7 @@ impl PopupMenu {
                                     .justify_between()
                                     .gap_1p5()
                                     .child(label.clone())
-                                    .child(
-                                        Icon::new(IconName::ExternalLink)
-                                            .xsmall()
-                                            .text_color(cx.theme().muted_foreground),
-                                    ),
+                                    .child(Icon::new(IconName::ExternalLink).xsmall()),
                             )
                         })
                         .children(key),
@@ -1526,11 +1526,7 @@ impl PopupMenu {
                                 .items_center()
                                 .justify_between()
                                 .child(label.clone())
-                                .child(
-                                    Icon::new(IconName::ChevronRight)
-                                        .xsmall()
-                                        .text_color(cx.theme().muted_foreground),
-                                ),
+                                .child(Icon::new(IconName::ChevronRight).xsmall()),
                         ),
                 )
                 .when(selected, |this| {

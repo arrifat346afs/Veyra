@@ -167,6 +167,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Settings sidebar | ✅ | Search and page navigation use icon cards with descriptions and a selected state; an icon closes the settings window. Shapes follow the saved corner radius. |
 | Material motion and corners | ✅ | File-tab selection uses a spring indicator; settings pages fade between sections, and switches animate interaction. Appearance sliders have a filled track, narrow handle, and step buttons. Corner radius follows the saved value, including 0 for square corners. |
 | Popup backdrop blur and transparency | ✅ | Context menus, toolbar dropdowns, location autocomplete, file-type menus, dialogs, properties, app chooser, batch rename, and popup notices share the blur and opacity controls in Appearance preferences. |
+| Menu highlights | ✅ | Context menus and toolbar popup menus use the current theme's primary background and matching foreground for hovered and keyboard-selected rows. Disabled rows stay muted. |
 | Sorting preferences | ✅ | Sort key, direction, and folders-first behavior are supported. |
 | Thumbnail preferences | ✅ | Thumbnail display can be toggled. |
 | Hidden-file visibility | ✅ | Toggle is available and persisted. |

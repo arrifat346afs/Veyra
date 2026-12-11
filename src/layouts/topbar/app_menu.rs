@@ -5,10 +5,10 @@ use gpui_kit_assets::IconName;
 use crate::windows::MainWindow;
 
 fn row(label: &'static str, shortcut: &'static str) -> PopupMenuItem {
-    PopupMenuItem::element(move |_, cx| {
+    PopupMenuItem::element(move |_, _| {
         div().h(px(34.)).w_full().pr(px(8.)).flex().items_center().justify_between().gap(px(24.))
             .child(label)
-            .child(div().text_size(px(11.)).text_color(cx.theme().muted_foreground).child(shortcut))
+            .child(div().text_size(px(11.)).child(shortcut))
     })
 }
 
