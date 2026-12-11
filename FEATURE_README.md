@@ -26,7 +26,7 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 
 | Feature | Status | Notes |
 |---|---|---|
-| Back and forward navigation | ✅ | Folder history with toolbar and keyboard shortcuts. |
+| Back and forward navigation | ✅ | Folder history with toolbar and keyboard shortcuts. Mouse side buttons navigate Back (MB4) and Forward (MB5) across the main window, using separate history per tab; GPUI maps the native buttons on Wayland and X11. |
 | Parent folder navigation | ✅ | Backspace shortcut. |
 | Breadcrumb navigation | ✅ | Clickable path segments. |
 | Editable path bar | ✅ | Double-click the path; type a path and use folder suggestions. |

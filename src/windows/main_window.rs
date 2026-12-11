@@ -5,7 +5,11 @@
 //! method when they represent a directory. Keeping navigation in this window
 //! makes built-in places and user bookmarks behave consistently.
 
-use std::{collections::HashMap, fs, path::PathBuf};
+use std::{
+    collections::HashMap,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use gpui_kit::*;
 use gpui_kit::prelude::FluentBuilder;
@@ -303,14 +307,20 @@ impl MainWindow {
     }
 
     pub(crate) fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(path) = self.back_history.pop() {
-            self.forward_history.push(self.current_dir.clone());
+        if let Some(path) = history_step(
+            &self.current_dir,
+            &mut self.back_history,
+            &mut self.forward_history,
+        ) {
             self.load_directory(path, window, cx);
         }
     }
     pub(crate) fn go_forward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(path) = self.forward_history.pop() {
-            self.back_history.push(self.current_dir.clone());
+        if let Some(path) = history_step(
+            &self.current_dir,
+            &mut self.forward_history,
+            &mut self.back_history,
+        ) {
             self.load_directory(path, window, cx);
         }
     }
@@ -365,6 +375,16 @@ impl MainWindow {
         }
     }
 
+}
+
+fn history_step(
+    current: &Path,
+    source: &mut Vec<PathBuf>,
+    destination: &mut Vec<PathBuf>,
+) -> Option<PathBuf> {
+    let destination_path = source.pop()?;
+    destination.push(current.to_path_buf());
+    Some(destination_path)
 }
 
 /// Read a directory safely: inaccessible paths become a user-visible message.
@@ -490,6 +510,37 @@ impl Render for MainWindow {
         if let Some(path) = self.properties_dialog.clone() { root = root.child(crate::properties::view(&path,self,cx)); }
         if self.batch_rename.is_some() { root = root.child(crate::batch_rename::view(self,cx)); }
         if self.application_chooser.is_some() {root=root.child(crate::context_menu::application_chooser::view(self,cx));}
+        let root = root
+            .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(super::mouse_navigation::back))
+            .on_mouse_down(MouseButton::Navigate(NavigationDirection::Forward), cx.listener(super::mouse_navigation::forward));
         crate::keyboard_shortcuts::attach(root, &self.focus, cx)
+    }
+}
+
+#[cfg(test)]
+mod navigation_history_tests {
+    use super::history_step;
+    use std::path::PathBuf;
+
+    #[test]
+    fn back_and_forward_follow_history_and_stop_at_boundaries() {
+        let mut back = vec![PathBuf::from("/a"), PathBuf::from("/b")];
+        let mut forward = Vec::new();
+        let mut current = PathBuf::from("/c");
+
+        current = history_step(&current, &mut back, &mut forward).unwrap();
+        assert_eq!(current, PathBuf::from("/b"));
+        assert_eq!(back, [PathBuf::from("/a")]);
+        assert_eq!(forward, [PathBuf::from("/c")]);
+
+        current = history_step(&current, &mut back, &mut forward).unwrap();
+        assert_eq!(current, PathBuf::from("/a"));
+        assert_eq!(history_step(&current, &mut back, &mut forward), None);
+
+        current = history_step(&current, &mut forward, &mut back).unwrap();
+        assert_eq!(current, PathBuf::from("/b"));
+        current = history_step(&current, &mut forward, &mut back).unwrap();
+        assert_eq!(current, PathBuf::from("/c"));
+        assert_eq!(history_step(&current, &mut forward, &mut back), None);
     }
 }
