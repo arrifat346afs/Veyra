@@ -75,8 +75,8 @@ pub fn view(path: &Path, state: &MainWindow, cx: &mut Context<MainWindow>) -> An
     if state.properties_image_details {
         return div().absolute().inset_0().size_full().flex().items_center().justify_center().bg(rgba(0x000000bb)).occlude()
             .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(div().id("image-properties-dialog").w(px(480.)).max_w(relative(0.94)).p(px(20.)).rounded(cx.theme().radius)
-                .border_1().border_color(palette.border).bg(palette.popover).text_color(palette.popover_foreground).shadow_lg().flex().flex_col().gap(px(12.))
+            .child(crate::components::menu_surface::style(div().w(px(480.)).max_w(relative(0.94)).p(px(20.)).rounded(cx.theme().radius)
+                .border_1().border_color(palette.border).shadow_lg(), cx).id("image-properties-dialog").flex().flex_col().gap(px(12.))
                 .child(div().w_full().h(px(40.)).flex().items_center().justify_between()
                     .child(Button::new("image-properties-back").label("‹  Back").ghost().on_click(cx.listener(|state, _, _, cx| { state.properties_image_details = false; cx.notify(); })))
                     .child(div().flex_1().text_size(px(16.)).font_weight(gpui_kit::FontWeight::BOLD).text_center().child(if image_dimensions.is_some() {"Image Properties"} else {"File Metadata"}))
@@ -129,8 +129,8 @@ pub fn view(path: &Path, state: &MainWindow, cx: &mut Context<MainWindow>) -> An
 
     div().absolute().inset_0().size_full().flex().items_center().justify_center().bg(rgba(0x000000bb)).occlude()
         .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(div().id("properties-dialog").w(px(480.)).max_w(relative(0.94)).max_h(relative(0.88)).overflow_y_scroll()
-            .p(px(18.)).rounded(cx.theme().radius).border_1().border_color(palette.border).bg(palette.popover).text_color(palette.popover_foreground).shadow_lg()
+        .child(crate::components::menu_surface::style(div().w(px(480.)).max_w(relative(0.94)).max_h(relative(0.88))
+            .p(px(18.)).rounded(cx.theme().radius).border_1().border_color(palette.border).shadow_lg(), cx).id("properties-dialog").overflow_y_scroll()
             .flex().flex_col().gap(px(12.))
             .child(div().w_full().flex().justify_end().child(Button::new("close-properties").label("×").ghost().on_click(cx.listener(|state, _, window, cx| {
                 state.properties_dialog = None; state.properties_image_details = false; state.properties_metadata = None;

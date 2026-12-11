@@ -478,11 +478,11 @@ impl Render for MainWindow {
                 let current = progress.current.file_name().unwrap_or_default().to_string_lossy();
                 format!("Working… {} of {} · {current}", progress.completed, progress.total)
             }).unwrap_or_else(|| "Working…".to_owned());
-            root = root.child(div().absolute().bottom(px(16.)).right(px(16.)).p(px(12.)).rounded(cx.theme().radius).bg(palette.popover).text_color(palette.popover_foreground).child(status));
+            root = root.child(crate::components::menu_surface::style(div().absolute().bottom(px(16.)).right(px(16.)).p(px(12.)).rounded(cx.theme().radius), cx).child(status));
         }
         if self.place_busy && self.connect_dialog.is_none() {
-            root = root.child(div().absolute().bottom(px(16.)).right(px(16.)).p(px(12.))
-                .rounded(cx.theme().radius).bg(palette.popover).text_color(palette.popover_foreground)
+            root = root.child(crate::components::menu_surface::style(div().absolute().bottom(px(16.)).right(px(16.)).p(px(12.))
+                .rounded(cx.theme().radius), cx)
                 .child("Working with device… Keep it connected."));
         }
         if let Some(error) = crate::settings::google_drive::error_view(self, cx) { root = root.child(error); }

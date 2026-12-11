@@ -52,7 +52,9 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | Remove bookmarks | ✅ | Remove control appears when hovering over a bookmark row. |
 | Open sidebar locations in a new tab or window | ✅ | Right-click a place or bookmark to open it in a new tab or window. |
 | Rename bookmarks | ✅ | Rename from a bookmark's context menu; custom names persist with the bookmark. |
-| Reorder places and bookmarks | ✅ | Drag any sidebar place or bookmark to a new position; order persists across launches. |
+| Sidebar bookmark context actions | ✅ | Right-click a bookmark to open it, unpin, rename it, choose a custom icon, move it up or down, add a separator, launch Baobab for disk usage when installed, or open Properties. Disk Usage falls back to Properties if Baobab is unavailable. |
+| Reorder places and bookmarks | ✅ | Drag any sidebar place or bookmark to a new position, or move a bookmark up/down from its context menu; order persists across launches. |
+| Sidebar separators | ✅ | Add or remove a persistent separator below a bookmark from its context menu. |
 | Mounted drives | ✅ | GIO-mounted locations with local paths appear in the sidebar. |
 | Removable devices | ✅ | GIO drives and volumes appear, including unmounted media, with mount, unmount, and safe eject actions where supported. |
 | Network locations | ✅ | Settings → Devices connects SMB, SFTP, and WebDAV servers and sets up Google Drive through rclone. Connected mounts and supported GNOME Online Accounts file volumes appear in the sidebar. |
@@ -164,7 +166,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Interface density | ✅ | Spacious, Comfortable, and Compact choices in Appearance settings. |
 | Settings sidebar | ✅ | Search and page navigation use icon cards with descriptions and a selected state; an icon closes the settings window. Shapes follow the saved corner radius. |
 | Material motion and corners | ✅ | File-tab selection uses a spring indicator; settings pages fade between sections, and switches animate interaction. Appearance sliders have a filled track, narrow handle, and step buttons. Corner radius follows the saved value, including 0 for square corners. |
-| Popup-menu backdrop blur | ✅ | Context menus, toolbar dropdowns (including Grid/List/Column view), location autocomplete, file-type dropdowns, and submenus share the GPU Dual Kawase blur, vibrancy, grain, and background opacity controls in Appearance preferences. The rounded blur mask replaces the backdrop without accumulating alpha or retaining sharp content; GPU regressions cover pass counts, sampling, clipping, and resizing. |
+| Popup backdrop blur and transparency | ✅ | Context menus, toolbar dropdowns, location autocomplete, file-type menus, dialogs, properties, app chooser, batch rename, and popup notices share the blur and opacity controls in Appearance preferences. |
 | Sorting preferences | ✅ | Sort key, direction, and folders-first behavior are supported. |
 | Thumbnail preferences | ✅ | Thumbnail display can be toggled. |
 | Hidden-file visibility | ✅ | Toggle is available and persisted. |

@@ -61,10 +61,14 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
         places.push(place);
     }
     places.push(("place:trash".into(), "Trash".into(), location_row("Trash", IconName::Trash, PathBuf::from(crate::services::trash::TRASH_URI), highlighted, cx).into_any_element()));
+    let saved_order = bookmarks::get_sidebar_order();
+    let mut sidebar_order: Vec<_> = places.iter().map(|(key, _, _)| key.clone()).collect();
+    sidebar_order.extend(saved_bookmarks.iter().map(|bookmark| format!("bookmark:{}", bookmark.path.display())));
+    sidebar_order.sort_by_key(|key| saved_order.iter().position(|item| item == key).unwrap_or(usize::MAX));
     for bookmark in saved_bookmarks {
         let key = format!("bookmark:{}", bookmark.path.display());
         let label = bookmark.name.clone();
-        places.push((key, label, bookmark_row(bookmark, highlighted, cx).into_any_element()));
+        places.push((key, label, bookmark_row(bookmark, highlighted, &sidebar_order, cx).into_any_element()));
     }
     let places = super::ordering::rows(places, cx);
 
@@ -96,7 +100,7 @@ mod tests {
     }
 }
 
-fn bookmark_row(bookmark: bookmarks::Bookmark, current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoElement {
+fn bookmark_row(bookmark: bookmarks::Bookmark, current_dir: &Path, order: &[String], cx: &mut Context<MainWindow>) -> impl IntoElement {
     let target = bookmark.path.clone();
     let drop_destination = bookmark.path.clone();
     let remove_target = bookmark.path.clone();
@@ -126,9 +130,10 @@ fn bookmark_row(bookmark: bookmarks::Bookmark, current_dir: &Path, cx: &mut Cont
             .child(Icon::new(IconName::X).size(px(16.)))
             .on_click(cx.listener(move |_, _, _, cx| {
                 if let Err(error) = bookmarks::remove_bookmark(&remove_target) { eprintln!("Could not remove bookmark: {error}"); }
+                let _ = bookmarks::set_sidebar_separator(&format!("bookmark:{}", remove_target.display()), false);
                 cx.notify();
             })))
-        .context_menu(sidebar_menu(bookmark.path, true, cx.entity().downgrade()))
+        .context_menu(sidebar_menu(bookmark.path, true, order.to_vec(), cx.entity().downgrade()))
 }
 
 /// Render one built-in location with a shared shape and navigation behavior.
@@ -167,16 +172,23 @@ fn location_row(label: &'static str, icon: IconName, path: PathBuf,
         .child(div().w(px(20.0)).text_color(if selected {foreground} else {palette.primary})
             .child(Icon::new(icon).size(px(18.0))))
         .child(div().text_ellipsis().child(label))
-        .context_menu(sidebar_menu(menu_path, false, cx.entity().downgrade()))
+        .context_menu(sidebar_menu(menu_path, false, Vec::new(), cx.entity().downgrade()))
 }
 
-pub(super) fn sidebar_menu(path: PathBuf, bookmark: bool, owner: WeakEntity<MainWindow>) -> impl Fn(gpui_kit::component::menu::PopupMenu, &mut gpui_kit::Window, &mut Context<gpui_kit::component::menu::PopupMenu>) -> gpui_kit::component::menu::PopupMenu + 'static {
+pub(super) fn sidebar_menu(path: PathBuf, bookmark: bool, order: Vec<String>, owner: WeakEntity<MainWindow>) -> impl Fn(gpui_kit::component::menu::PopupMenu, &mut gpui_kit::Window, &mut Context<gpui_kit::component::menu::PopupMenu>) -> gpui_kit::component::menu::PopupMenu + 'static {
     move |menu, _, _| {
+        let open_owner = owner.clone();
+        let open_path = path.clone();
         let tab_owner = owner.clone();
         let tab_path = path.clone();
         let window_owner = owner.clone();
         let window_path = path.clone();
         let mut menu = menu
+            .item(PopupMenuItem::element(|_, _| div().h(px(36.)).pr(px(8.)).flex().items_center().child("Open"))
+                .icon(Icon::new(IconName::Folder).mx(px(4.)).my(px(12.)))
+                .on_click(move |_, window, cx| {
+                    let _ = open_owner.update(cx, |state, cx| state.navigate_to(open_path.clone(), window, cx));
+                }))
             .item(PopupMenuItem::element(|_, _| div().h(px(36.)).pr(px(8.)).flex().items_center().child("Open in new tab"))
                 .icon(Icon::new(IconName::Folder).mx(px(4.)).my(px(12.)))
                 .on_click(move |_, window, cx| {
@@ -188,24 +200,83 @@ pub(super) fn sidebar_menu(path: PathBuf, bookmark: bool, owner: WeakEntity<Main
                     let _ = window_owner.update(cx, |_, cx| crate::windows::MainWindow::open_at(window_path.clone(), cx));
                 }));
         if bookmark {
-            let rename_owner = owner.clone();
-            let rename_path = path.clone();
-            let rename_name = bookmarks::get_bookmarks().into_iter().find(|item| item.path == path).map(|item| item.name).unwrap_or_default();
-            menu = menu.item(PopupMenuItem::element(|_, _| div().h(px(36.)).pr(px(8.)).flex().items_center().child("Rename bookmark…"))
-                .icon(Icon::new(IconName::Pencil).mx(px(4.)).my(px(12.)))
-                .on_click(move |_, window, cx| {
-                    let _ = rename_owner.update(cx, |state, cx| crate::context_menu::dialog::show(state,
-                        crate::context_menu::dialog::Kind::RenameBookmark(rename_path.clone()), "Rename bookmark", "Choose a name for this sidebar bookmark.", Some(rename_name.clone()), window, cx));
-                }));
+            menu = menu.separator();
             let remove_owner = owner.clone();
             let remove_path = path.clone();
-            menu = menu.item(PopupMenuItem::element(|_, _| div().h(px(36.)).pr(px(8.)).flex().items_center().child("Remove bookmark"))
+            menu = menu.item(PopupMenuItem::element(|_, _| div().h(px(36.)).pr(px(8.)).flex().items_center().child("Unpin"))
                 .icon(Icon::new(IconName::Bookmark).mx(px(4.)).my(px(12.)))
                 .on_click(move |_, _, cx| {
                     if let Err(error) = bookmarks::remove_bookmark(&remove_path) { eprintln!("Could not remove bookmark: {error}"); }
+                    let _ = bookmarks::set_sidebar_separator(&format!("bookmark:{}", remove_path.display()), false);
                     let _ = remove_owner.update(cx, |_, cx| cx.notify());
                 }));
+            let rename_owner = owner.clone();
+            let rename_path = path.clone();
+            let rename_name = bookmarks::get_bookmarks().into_iter().find(|item| item.path == path).map(|item| item.name).unwrap_or_default();
+            menu = menu.item(PopupMenuItem::element(|_, _| div().h(px(36.)).pr(px(8.)).flex().items_center().child("Rename Place…"))
+                .icon(Icon::new(IconName::Pencil).mx(px(4.)).my(px(12.)))
+                .on_click(move |_, window, cx| {
+                    let _ = rename_owner.update(cx, |state, cx| crate::context_menu::dialog::show(state,
+                        crate::context_menu::dialog::Kind::RenameBookmark(rename_path.clone()), "Rename place", "Choose a name for this sidebar place.", Some(rename_name.clone()), window, cx));
+                }));
+            let icon_owner = owner.clone();
+            let icon_path = path.clone();
+            menu = menu.item(PopupMenuItem::element(|_, _| div().h(px(36.)).pr(px(8.)).flex().items_center().child("Change Icon…"))
+                .icon(Icon::new(IconName::Image).mx(px(4.)).my(px(12.)))
+                .on_click(move |_, window, cx| {
+                    let _ = icon_owner.update(cx, |_, cx| crate::context_menu::actions::choose_folder_icon(icon_path.clone(), window, cx));
+                }));
+            let key = format!("bookmark:{}", path.display());
+            let current_index = order.iter().position(|item| item == &key).unwrap_or(0);
+            for (label, up) in [("Move Up", true), ("Move Down", false)] {
+                let owner = owner.clone();
+                let order = order.clone();
+                let key = key.clone();
+                let available = if up { current_index > 0 } else { current_index + 1 < order.len() };
+                if available {
+                    menu = menu.item(PopupMenuItem::element(move |_, _| div().h(px(36.)).pr(px(8.)).flex().items_center().child(label))
+                        .icon(Icon::new(if up { IconName::ArrowUp } else { IconName::ArrowDown }).mx(px(4.)).my(px(12.)))
+                        .on_click(move |_, _, cx| {
+                            if let Err(error) = bookmarks::move_sidebar_item(&order, &key, up) { eprintln!("Could not reorder sidebar: {error}"); }
+                            let _ = owner.update(cx, |_, cx| cx.notify());
+                        }));
+                }
+            }
+            let key = format!("bookmark:{}", path.display());
+            let has_separator = bookmarks::get_sidebar_separators().iter().any(|item| item == &key);
+            let separator_owner = owner.clone();
+            let separator_key = key.clone();
+            menu = menu.item(PopupMenuItem::element(move |_, _| div().h(px(36.)).pr(px(8.)).flex().items_center()
+                .child(if has_separator { "Remove Separator Below" } else { "Add Separator Below" }))
+                .icon(Icon::new(IconName::Minus).mx(px(4.)).my(px(12.)))
+                .on_click(move |_, _, cx| {
+                    if let Err(error) = bookmarks::set_sidebar_separator(&separator_key, !has_separator) { eprintln!("Could not update sidebar separator: {error}"); }
+                    let _ = separator_owner.update(cx, |_, cx| cx.notify());
+                }));
+            menu = menu.separator();
         }
+        if path.is_dir() {
+            let disk_owner = owner.clone();
+            let disk_path = path.clone();
+            menu = menu.item(PopupMenuItem::element(|_, _| div().h(px(36.)).pr(px(8.)).flex().items_center().child("Disk Usage"))
+                .icon(Icon::new(IconName::HardDrive).mx(px(4.)).my(px(12.)))
+                .on_click(move |_, window, cx| {
+                    let _ = disk_owner.update(cx, |state, cx| {
+                        match std::process::Command::new("baobab").arg(&disk_path).spawn() {
+                            Ok(_) => {},
+                            Err(error) if error.kind() == std::io::ErrorKind::NotFound => crate::properties::open(disk_path.clone(), state, window, cx),
+                            Err(error) => crate::context_menu::actions::message(state, "Could not open Disk Usage", error.to_string(), window, cx),
+                        }
+                    });
+                }));
+        }
+        let properties_owner = owner.clone();
+        let properties_path = path.clone();
+        menu = menu.item(PopupMenuItem::element(|_, _| div().h(px(36.)).pr(px(8.)).flex().items_center().child("Properties"))
+            .icon(Icon::new(IconName::Info).mx(px(4.)).my(px(12.)))
+            .on_click(move |_, window, cx| {
+                let _ = properties_owner.update(cx, |state, cx| crate::properties::open(properties_path.clone(), state, window, cx));
+            }));
         menu
     }
 }

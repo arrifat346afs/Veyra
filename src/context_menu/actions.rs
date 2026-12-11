@@ -642,3 +642,7 @@ pub fn bookmark(path: &std::path::Path, state: &mut MainWindow, window: &mut Win
         }
     }
 }
+
+pub fn choose_folder_icon(path: PathBuf, window: &mut Window, cx: &mut Context<MainWindow>) {
+    super::folder_icon_picker::open(path, window, cx);
+}

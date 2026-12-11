@@ -17,11 +17,11 @@ const LABELS: [&str; 5] = [
     "Background opacity",
 ];
 const DESCRIPTIONS: [&str; 5] = [
-    "Sampling distance for the Dual Kawase blur.",
-    "Downsample and upsample iterations; more passes diffuse the backdrop further.",
-    "Boost blurred colors while protecting darker shades.",
-    "Add subtle, stable grain to the blurred surface.",
-    "Set the menu surface opacity independently of its backdrop blur.",
+    "Sampling distance for blurred menus, dialogs, and popup panels.",
+    "Downsample and upsample iterations; more passes diffuse popup backdrops further.",
+    "Boost blurred popup colors while protecting darker shades.",
+    "Add subtle, stable grain to blurred popup surfaces.",
+    "Set menu and dialog surface opacity independently of backdrop blur.",
 ];
 const SPECS: [(f32, f32, f32); 5] = [
     (1.0, 20.0, 1.0),
@@ -151,13 +151,13 @@ pub(crate) fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyEleme
     let mut section = div().flex().flex_col().gap(px(12.));
     if query.is_empty()
         || "context menu appearance".contains(&query)
-        || "customize the backdrop blur and transparency of context menus and dropdown menus"
+        || "customize backdrop blur and transparency for context menus dropdown menus dialogs and popup panels"
             .contains(&query)
     {
         section = section.child(div().flex().flex_col().gap(px(5.))
             .child(div().text_size(px(18.)).font_weight(FontWeight::SEMIBOLD).child("Context Menu Appearance"))
-            .child(div().text_size(px(12.)).text_color(palette.muted_foreground)
-                .child("Customize the backdrop blur and transparency of context menus and dropdown menus.")));
+                .child(div().text_size(px(12.)).text_color(palette.muted_foreground)
+                    .child("Customize backdrop blur and transparency for context menus, dropdown menus, dialogs, and popup panels.")));
     }
     section
         .child(

@@ -336,8 +336,7 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
         .child(
-            div()
-                .id("application-chooser")
+            crate::components::menu_surface::style(div()
                 .w(px(480.))
                 .max_w(relative(0.94))
                 .h(px(480.))
@@ -349,9 +348,8 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
                 .rounded(palette.radius)
                 .border_1()
                 .border_color(palette.border)
-                .bg(palette.popover)
-                .text_color(palette.popover_foreground)
-                .shadow_lg()
+                .shadow_lg(), cx)
+                .id("application-chooser")
                 .child(div().text_size(px(20.)).child(if chooser.default_path.is_some() {"Set default application"} else {"Open with"}))
                 .child(
                     div()

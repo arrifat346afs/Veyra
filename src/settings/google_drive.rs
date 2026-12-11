@@ -493,19 +493,18 @@ pub fn error_view(state: &MainWindow, cx: &mut Context<MainWindow>) -> Option<An
     let error = state.google_drive.error.clone()?;
     let palette = cx.theme().clone();
     Some(
-        div()
+        crate::components::menu_surface::style(div()
             .absolute()
             .bottom(px(16.))
             .right(px(16.))
             .max_w(px(420.))
             .p(px(12.))
             .rounded(palette.radius)
-            .bg(palette.popover)
             .border_1()
             .border_color(palette.danger)
             .flex()
             .items_center()
-            .gap(px(8.))
+            .gap(px(8.)), cx)
             .child(div().flex_1().child(error))
             .child(
                 Button::new("dismiss-google-drive-error")

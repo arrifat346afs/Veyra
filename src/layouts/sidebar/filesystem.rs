@@ -34,5 +34,5 @@ pub fn row(current_dir: &std::path::Path, cx: &mut Context<MainWindow>) -> impl 
                 .child(div().text_size(px(10.)).text_color(palette.muted_foreground).child(detail)))
             .child(div().id("filesystem-usage-track").w_full().h(px(4.)).rounded(cx.theme().radius).bg(palette.border.opacity(0.65))
                 .child(div().h_full().w(relative(fraction)).rounded(cx.theme().radius).bg(palette.primary))))
-        .context_menu(super::sidebar::sidebar_menu(destination, false, owner))
+        .context_menu(super::sidebar::sidebar_menu(destination, false, Vec::new(), owner))
 }

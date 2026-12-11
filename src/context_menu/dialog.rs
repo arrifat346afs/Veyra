@@ -109,7 +109,7 @@ pub fn submit(state: &mut MainWindow, window: &mut Window, cx: &mut Context<Main
     if let Kind::RenameBookmark(path) = kind {
         let name = name.trim().to_string();
         if name.is_empty() || name.chars().any(char::is_control) {
-            state.file_dialog.as_mut().unwrap().error = Some("Enter a bookmark name without control characters.".into());
+            state.file_dialog.as_mut().unwrap().error = Some("Enter a place name without control characters.".into());
         } else if let Err(error) = crate::services::bookmarks::rename_bookmark(&path, name) {
             state.file_dialog.as_mut().unwrap().error = Some(error.to_string());
         } else {
@@ -304,23 +304,21 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
         .occlude()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
-            div()
-                .id("file-operation-dialog")
+            crate::components::menu_surface::style(div()
                 .w(px(440.))
                 .h_auto()
                 .flex_shrink_0()
                 .max_h(relative(0.88))
                 // The scrollbar wrapper fills its parent. Native overflow lets
                 // short dialogs keep their natural height and long ones scroll.
-                .overflow_y_scroll()
                 .max_w(relative(0.94))
                 .p(px(22.))
                 .rounded(cx.theme().radius)
                 .border_1()
                 .border_color(palette.border)
-                .bg(palette.popover)
-                .text_color(palette.popover_foreground)
-                .shadow_lg()
+                .shadow_lg(), cx)
+                .id("file-operation-dialog")
+                .overflow_y_scroll()
                 .flex()
                 .flex_col()
                 .gap(px(14.))

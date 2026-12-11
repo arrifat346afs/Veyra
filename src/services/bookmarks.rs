@@ -88,6 +88,37 @@ pub fn reorder_sidebar(order: &[String], from: &str, before: Option<&str>) -> io
     fs::write(file, serde_json::to_vec(&order).map_err(io::Error::other)?)
 }
 
+pub fn move_sidebar_item(order: &[String], key: &str, up: bool) -> io::Result<()> {
+    let Some(index) = order.iter().position(|item| item == key) else { return Ok(()) };
+    let before = if up {
+        index.checked_sub(1).map(|index| order[index].as_str())
+    } else {
+        if index + 1 >= order.len() { return Ok(()) }
+        order.get(index + 2).map(String::as_str)
+    };
+    if up && index == 0 { return Ok(()) }
+    reorder_sidebar(order, key, before)
+}
+
+pub fn get_sidebar_separators() -> Vec<String> {
+    let Some(file) = storage_path().map(|path| path.with_file_name("sidebar-separators.json")) else { return Vec::new() };
+    fs::read_to_string(file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
+}
+
+pub fn set_sidebar_separator(key: &str, enabled: bool) -> io::Result<()> {
+    let mut separators = get_sidebar_separators();
+    if enabled {
+        if !separators.iter().any(|item| item == key) { separators.push(key.to_owned()); }
+    } else {
+        separators.retain(|item| item != key);
+    }
+    let Some(file) = storage_path().map(|path| path.with_file_name("sidebar-separators.json")) else {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "home data directory is unavailable"));
+    };
+    if let Some(parent) = file.parent() { fs::create_dir_all(parent)?; }
+    fs::write(file, serde_json::to_vec(&separators).map_err(io::Error::other)?)
+}
+
 /// Persist a complete bookmark list, creating the app data directory as needed.
 fn save(bookmarks: &[Bookmark]) -> io::Result<()> {
     let Some(file) = storage_path() else {
