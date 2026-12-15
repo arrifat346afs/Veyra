@@ -9,7 +9,7 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 | Feature | Status | Notes |
 |---|---|---|
 | Create files and folders | ✅ | New folder and empty text document. |
-| Copy, cut, paste, and move | ✅ | Clipboard file URI support; paste copies, cut/paste moves. |
+| Copy, cut, paste, and move | ✅ | Clipboard file URI support; paste copies, cut/paste moves. Ctrl+X or Cut dims file/folder icons and names in grid, list, and column views across tabs and windows. Copy or clipboard replacement clears the indicator; completed moves consume their cut entries while skipped or failed sources stay marked. |
 | Rename files and folders | ✅ | Single-item rename. |
 | Batch rename | ✅ | Replace and numbered/template modes, with preview. |
 | Duplicate files | ✅ | Copy and paste in the same folder creates “name (copy)” and numbered copies without replacing the original. |

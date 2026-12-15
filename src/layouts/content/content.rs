@@ -44,6 +44,7 @@ pub fn content(
         entries.iter().cloned().map(|path| (path, 0)).collect()
     };
     let entry_tiles: Vec<_> = list_entries.iter().map(|(entry, depth)| {
+        let cut_opacity = crate::context_menu::cut_indicator::opacity(entry, cx);
         let path = entry.clone();
         let drop_destination = path.clone();
         let external_drop_destination = path.clone();
@@ -82,17 +83,19 @@ pub fn content(
                 tile.child(super::list_tree::disclosure(path.clone(), expanded, cx))
             })
             .when(list_view && !is_dir, |tile| tile.child(div().w(px(18.)).flex_shrink_0()))
-            .child(if is_dir {
+            .child(div().flex().flex_shrink_0().opacity(cut_opacity).child(if is_dir {
                 crate::components::folder_icon::view_for_folder(PathBuf::from(icon), entry, if list_view {32.} else {icon_size}, cx)
             } else {
                 crate::components::file_visual::view(entry, PathBuf::from(icon), preferences.show_thumbnails || appimage, if list_view {32.} else {icon_size}, thumbnail_generation)
-            })
+            }))
             .child(div()
+                .opacity(cut_opacity)
                 .when(list_view, |label| label.flex_1().min_w(px(0.)).text_left())
                 .when(!list_view, |label| label.w_full().min_w(px(0.)).text_center())
                 .whitespace_normal().text_size(px(preferences.filename_size.clamp(10,24) as f32)).child(name))
             .when(list_view && !preferences.metadata_columns.is_empty(), |tile| tile.child(super::metadata_columns::cells(entry, &preferences.metadata_columns, cx)))
             .when(!list_view && !is_dir && preferences.show_sizes, |tile| tile.child(div().when(list_view, |size| size.w(px(84.)).text_right())
+                .opacity(cut_opacity)
                 .text_color(palette.muted_foreground).text_size(px(11.0))
                 .child(format_file_size(entry))))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| { if !(event.modifiers().control || event.modifiers().shift) && event.click_count() == 2 {crate::windows::split_view::activate(this,side,window,cx);if crate::services::trash::is_trash_location(&this.current_dir) {this.selection.selected.clear();this.selection.selected.insert(path.clone());crate::context_menu::actions::run(crate::context_menu::actions::Command::Restore,this,window,cx);} else if is_dir {this.navigate_to(path.clone(), window, cx);} else if this.picker.is_some() {crate::picker::accept(this,window,cx);} else if crate::services::archives::is_archive(&path) {this.selection.selected.clear();this.selection.selected.insert(path.clone());crate::context_menu::actions::run(crate::context_menu::actions::Command::Open,this,window,cx);} else {crate::services::navigation::record_recent(&path); if let Err(error) = crate::services::applications::open_default(&path) {crate::context_menu::actions::message(this,"Could not open file",error,window,cx);}}} }))
@@ -147,6 +150,7 @@ fn columns_content(
             if preferences.folders_first {b.is_dir().cmp(&a.is_dir()).then(order)} else {order}
         });
         let rows = items.into_iter().map(|entry| {
+            let cut_opacity = crate::context_menu::cut_indicator::opacity(&entry, cx);
             let path = entry.clone();
             let drop_destination = path.clone();
             let external_drop_destination = path.clone();
@@ -176,12 +180,12 @@ fn columns_content(
                         crate::windows::split_view::activate(state, side, window, cx);
                         crate::context_menu::actions::copy_paths_to(paths.paths().to_vec(),external_drop_destination.clone(),state,window,cx);
                     })))
-                .child(if is_dir {
+                .child(div().flex().flex_shrink_0().opacity(cut_opacity).child(if is_dir {
                     crate::components::folder_icon::view_for_folder(PathBuf::from(icon), &entry, 20., cx)
                 } else {
                     crate::components::file_visual::view(&entry, PathBuf::from(icon), preferences.show_thumbnails, 20., thumbnail_generation)
-                })
-                .child(div().flex_1().min_w(px(0.)).whitespace_normal().text_size(px(13.)).child(name))
+                }))
+                .child(div().opacity(cut_opacity).flex_1().min_w(px(0.)).whitespace_normal().text_size(px(13.)).child(name))
                 .when(is_dir, |row| row.child(Icon::new(IconName::ChevronRight).size(px(14.)).text_color(palette.muted_foreground)))
                 .on_click(cx.listener(move |state,event: &ClickEvent,window,cx| {
                     crate::windows::split_view::activate(state, side, window, cx);

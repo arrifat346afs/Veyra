@@ -196,8 +196,9 @@ pub fn run(
             let paths = selected(state);
             if paths.is_empty() { return; }
             state.cut_clipboard = None;
-            cx.write_to_clipboard(ClipboardItem::new_string(paths.iter()
-                .map(|path| path.to_string_lossy()).collect::<Vec<_>>().join("\n")));
+            let text = paths.iter().map(|path| path.to_string_lossy()).collect::<Vec<_>>().join("\n");
+            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+            super::cut_indicator::set_text(text, cx);
         }
         Command::Paste | Command::PasteLink => {
             let (paths, cut) = clipboard::read(state, cx);
@@ -457,6 +458,7 @@ pub fn perform_progress_recorded(
         let _ = state.update_in(cx, |state, window, cx| {
             state.file_operation_busy = false;
             state.file_operation_progress = None;
+            clipboard::prune_missing(cx);
             match result {
                 Ok(record) => {
                     state.file_dialog = None;
