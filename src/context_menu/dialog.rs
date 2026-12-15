@@ -293,7 +293,7 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
         Kind::Message => "Close",
         Kind::PickerOverwrite(_) => "Replace",
     };
-    div()
+    let overlay = div()
         .absolute()
         .inset_0()
         .size_full()
@@ -362,6 +362,6 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
                                 .on_click(cx.listener(|s, _, w, c| submit(s, w, c))),
                         ),
                 ),
-        )
-        .into_any_element()
+        );
+    crate::animations::fade_in(overlay, "file-dialog", crate::animations::DIALOG, cx).into_any_element()
 }

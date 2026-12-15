@@ -6,10 +6,11 @@ use crate::scroll::ScrollableElement;
 use crate::{ActiveTheme, ElementExt, Icon, IconName, Sizable as _, h_flex, v_flex};
 use crate::{Side, Size, kbd::Kbd};
 use gpui::{
-    Action, Anchor, AnyElement, App, AppContext, BackdropBlurConfig, Bounds, Context, DismissEvent,
+    Action, Anchor, Animation, AnimationExt as _, AnyElement, App, AppContext, BackdropBlurConfig, Bounds, Context, DismissEvent,
     Edges, Entity, EventEmitter, FocusHandle, Focusable, Global, InteractiveElement, IntoElement,
     KeyBinding, ParentElement, Pixels, Rems, Render, Role, ScrollHandle, SharedString,
     StatefulInteractiveElement, Styled, WeakEntity, Window, anchored, deferred, div,
+    ElementId,
     prelude::FluentBuilder, px, rems,
 };
 use gpui::{ClickEvent, Half, MouseDownEvent, OwnedMenuItem, Point, Subscription};
@@ -17,6 +18,7 @@ use gpui_base::TestSupportExt as _;
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::time::Duration;
 
 const CONTEXT: &str = "PopupMenu";
 
@@ -1619,6 +1621,7 @@ impl Render for PopupMenu {
             .copied()
             .unwrap_or_default();
 
+        let shadow_ring = crate::styled::popover_ring(cx);
         v_flex()
             .when(appearance.backdrop_blur.enabled, |menu| {
                 menu.backdrop_blur_with(appearance.backdrop_blur)
@@ -1686,6 +1689,16 @@ impl Render for PopupMenu {
             .when(self.scrollable, |this| {
                 this.vertical_scrollbar(&self.scroll_handle)
             })
+            .with_animation(
+                ElementId::NamedInteger("popup-menu-enter".into(), cx.entity_id().as_u64()),
+                Animation::new(Duration::from_millis(135))
+                    .with_easing(crate::animation::ease_out_cubic),
+                move |menu, progress| {
+                    menu.opacity(progress)
+                        .top(px(-3. * (1. - progress)))
+                        .shadow(crate::styled::popover_shadow(shadow_ring, progress.powi(3)))
+                },
+            )
     }
 }
 

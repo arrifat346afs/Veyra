@@ -16,10 +16,11 @@ pub fn panel(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
         .children(((state.settings_page == 1 && query.is_empty()) || (!query.is_empty() && super::context_menu_appearance::matches(&query))).then(|| super::context_menu_appearance::view(state,cx)))
         .children(((query.is_empty() && state.settings_page == 0) || (!query.is_empty() && super::file_picker::matches(&query))).then(|| super::file_picker::view(state,cx)))
         .children(((query.is_empty() && state.settings_page == 2) || (!query.is_empty() && super::thumbnail_cache::matches(&query))).then(|| super::thumbnail_cache::view(state,cx)));
-    let body = body.with_animation(
+    let body = crate::animations::fade_in(
+        body,
         format!("settings-content-{}-{}", state.settings_page, query.is_empty()),
-        Animation::new(cx.theme().motion_tokens().duration_normal).with_easing(ease_in_out),
-        |body, progress| body.opacity(progress),
+        cx.theme().motion_tokens().duration_normal,
+        cx,
     );
     let window_alpha = state.preferences.window_opacity.min(100) as f32 / 100.;
     div().size_full().rounded(palette.radius).overflow_hidden().flex().text_color(palette.foreground)

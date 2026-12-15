@@ -99,6 +99,9 @@ pub fn launch(id: &str, paths: &[PathBuf]) -> Result<(), String> {
 }
 
 pub fn open_default(path: &Path) -> Result<(), String> {
+    if super::appimage::is_appimage(path) && path.is_file() {
+        return super::appimage::run(path);
+    }
     let file = gio::File::for_path(path);
     let info = file.query_info(
         "standard::content-type,standard::fast-content-type",

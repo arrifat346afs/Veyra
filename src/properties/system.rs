@@ -74,3 +74,14 @@ pub fn toggle_permission(path: &Path, bit: u32) -> Result<(), String> {
     mode ^= bit;
     fs::set_permissions(path, fs::Permissions::from_mode(mode)).map_err(|error| error.to_string())
 }
+
+pub fn set_executable(path: &Path, enabled: bool) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let metadata = fs::symlink_metadata(path).map_err(|error| error.to_string())?;
+    if !metadata.is_file() {
+        return Err("Executable permission can only be changed for a regular file.".into());
+    }
+    let mode = metadata.permissions().mode();
+    let mode = if enabled { mode | 0o100 } else { mode & !0o111 };
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).map_err(|error| error.to_string())
+}

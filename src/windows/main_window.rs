@@ -106,6 +106,7 @@ impl MainWindow {
                 Ok(p)=>(p,None), Err(e)=>(Default::default(),Some(e))
             };
             crate::settings::context_menu_appearance::sync(&preferences, cx);
+            crate::animations::sync(preferences.animation_preference, cx);
             gpui_kit::component::Theme::change(if preferences.light_theme {gpui_kit::component::ThemeMode::Light} else {gpui_kit::component::ThemeMode::Dark}, Some(window), cx);
             if preferences.custom_theme_enabled && !preferences.custom_theme_path.is_empty() {
                 if let Err(error) = crate::settings::theme::apply(&preferences.custom_theme_path, cx) { eprintln!("{error}"); }
@@ -232,6 +233,7 @@ impl MainWindow {
 
     pub(crate) fn apply_preferences(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         crate::settings::context_menu_appearance::sync(&self.preferences, cx);
+        crate::animations::sync(self.preferences.animation_preference, cx);
         self.list_view=self.preferences.list_view;
         self.column_view=self.preferences.column_view;
         if self.column_view { self.column_paths=vec![self.current_dir.clone()]; }
@@ -465,6 +467,12 @@ impl Render for MainWindow {
                 .child(format!("{} items", visible.len()))
                 .children(crate::layouts::content::selection_status::summary(&self.selection.selected).map(|summary|
                     div().px(px(10.)).py(px(4.)).rounded(cx.theme().radius).bg(palette.popover).text_color(palette.popover_foreground).child(summary))));
+        let active_content = crate::animations::fade_in(
+            active_content,
+            format!("directory-transition-{}", self.thumbnail_generation),
+            crate::animations::DIRECTORY,
+            cx,
+        );
         let browser = if self.split_view.is_some() {
             super::split_view::view(self, active_content.into_any_element(), cx)
         } else { active_content.into_any_element() };

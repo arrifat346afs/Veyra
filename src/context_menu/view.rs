@@ -177,7 +177,9 @@ fn selection_menu(
     if files_only {
         menu = menu.item(item("Open with…", IconName::AppWindow, Command::ChooseApplication, owner.clone()));
     }
-    if single || files_only {
+    if single && crate::services::appimage::can_run(&paths[0]) {
+        menu = menu.item(super::appimage::run_item(paths[0].clone(), owner.clone()));
+    } else if single || files_only {
         menu = menu.item(item("Open", IconName::Folder, Command::Open, owner.clone()));
     }
     if single && paths[0].is_file() {

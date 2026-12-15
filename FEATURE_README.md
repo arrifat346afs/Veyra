@@ -101,8 +101,9 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Folder size | ✅ | Directory contents are scanned in the background and file sizes are summed recursively. |
 | Owner and group | ✅ | User and group names are shown, with numeric IDs when names cannot be resolved. |
 | File permissions | ✅ | Unix mode bits are displayed and owner, group and other read/write/execute bits can be toggled. |
-| Executable permission | ✅ | Executability is displayed and controlled through the execute permission toggles. |
-| Default application selection | ✅ | Set Default Application or the Open with “Always use for this file type” switch updates the system MIME association; Enter, double-click, context-menu Open, and quick-preview Open use the native file’s MIME default rather than a `file://` handler. |
+| Executable permission | ✅ | Properties includes an Allow executing file as program switch alongside the detailed permission toggles. Enabling it adds owner execute permission; disabling it removes execute permission for everyone. |
+| Run AppImages | ✅ | Executable `.AppImage` files have a Run context-menu action and launch directly with Enter, double-click, or Open. Non-executable AppImages explain how to enable execution in Properties instead of asking for a default application. Files launch directly without a shell, from their containing folder. |
+| Default application selection | ✅ | Set Default Application or the Open with “Always use for this file type” switch updates the system MIME association; Enter, double-click, context-menu Open, and quick-preview Open use the native file’s MIME default rather than a `file://` handler. AppImages launch directly when executable. |
 | Filesystem information | ✅ | Filesystem type appears in Properties; the File system sidebar entry shows a used-space percentage and progress bar. |
 
 ## 7. Archives
@@ -165,7 +166,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Icon sizing | ✅ | Adjustable and persisted. |
 | Interface density | ✅ | Spacious, Comfortable, and Compact choices in Appearance settings. |
 | Settings sidebar | ✅ | Search and page navigation use icon cards with descriptions and a selected state; an icon closes the settings window. Shapes follow the saved corner radius. |
-| Material motion and corners | ✅ | File-tab selection uses a spring indicator; settings pages fade between sections, and switches animate interaction. Appearance sliders have a filled track, narrow handle, and step buttons. Corner radius follows the saved value, including 0 for square corners. |
+| Material motion and corners | ✅ | Shared motion policy uses GPUI's time-based animations and reduced-motion support. Appearance settings offer System Default (reads GNOME's animation setting or the desktop portal's reduced-motion preference, falling back to motion enabled), Enabled, and Disabled. Menus, dialogs, path suggestions, directory changes, settings panels, and quick preview use brief fades or subtle slides; tooltips, notifications, switches, and tab indicators use GPUI Kit motion. Corner radius follows the saved value, including 0 for square corners. |
 | Popup backdrop blur and transparency | ✅ | Context menus, toolbar dropdowns, location autocomplete, file-type menus, dialogs, properties, app chooser, batch rename, and popup notices share the blur and opacity controls in Appearance preferences. |
 | Menu highlights | ✅ | Context menus and toolbar popup menus use the current theme's primary background and matching foreground for hovered and keyboard-selected rows. Disabled rows stay muted. |
 | Sorting preferences | ✅ | Sort key, direction, and folders-first behavior are supported. |

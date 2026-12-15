@@ -276,8 +276,10 @@ impl Render for QuickPreview {
             div().flex_1().min_h(px(0.)).flex().items_center().justify_center().p(px(28.))
                 .child(if self.busy {"Loading preview…".to_owned()} else if let Some(Content::Info {description})=&self.content {description.clone()} else {"A preview could not be displayed. You can open the original file using the button above.".into()}).into_any_element()
         };
-        div()
+        crate::animations::fade_slide_in(
+            div()
             .id("veyra-quick-preview")
+            .relative()
             .track_focus(&self.focus)
             .size_full()
             .flex()
@@ -314,7 +316,12 @@ impl Render for QuickPreview {
                     }
                     _ => {}
                 }
-            }))
+            })),
+            "quick-preview-enter",
+            crate::animations::PREVIEW,
+            4.,
+            cx,
+        )
             .child(
                 div()
                     .flex_shrink_0()

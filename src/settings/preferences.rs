@@ -1,5 +1,15 @@
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AnimationPreference {
+    #[default]
+    SystemDefault,
+    Enabled,
+    Disabled,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
@@ -24,13 +34,15 @@ pub struct Preferences {
     pub context_menu_blur_vibrancy: f32,
     pub context_menu_blur_noise: f32,
     pub context_menu_background_opacity: f32,
+    #[serde(default)]
+    pub animation_preference: AnimationPreference,
 }
 impl Default for Preferences {
     fn default() -> Self { Self { show_thumbnails:true, list_view:false, column_view:false, show_hidden:false, reverse_sort:false,
         folders_first:true, sort_by:0, icon_size:112, density:1, filename_size:12,
         show_sizes:true, metadata_columns:default_metadata_columns(), case_sensitive:false, show_sidebar:true,
         light_theme:false, home_start:false, last_location:None, last_tabs:None, last_split:None, custom_theme_path:String::new(), custom_theme_enabled:false, window_opacity:100, sidebar_opacity:100, corner_radius:8,
-        context_menu_blur_enabled:true, context_menu_blur_size:6., context_menu_blur_passes:4, context_menu_blur_vibrancy:0.12, context_menu_blur_noise:0.035, context_menu_background_opacity:0.65 } }
+        context_menu_blur_enabled:true, context_menu_blur_size:6., context_menu_blur_passes:4, context_menu_blur_vibrancy:0.12, context_menu_blur_noise:0.035, context_menu_background_opacity:0.65, animation_preference:AnimationPreference::SystemDefault } }
 }
 fn default_metadata_columns() -> Vec<String> { vec!["size".into(), "modified".into()] }
 fn path() -> PathBuf {
@@ -88,6 +100,7 @@ mod tests {
     #[test]
     fn old_settings_receive_context_menu_defaults_and_values_round_trip() {
         let mut prefs: Preferences = serde_json::from_str("{}").unwrap();
+        assert_eq!(prefs.animation_preference, super::AnimationPreference::SystemDefault);
         assert!(prefs.context_menu_blur_enabled);
         assert_eq!(prefs.context_menu_blur_size, 6.0);
         assert_eq!(prefs.context_menu_blur_passes, 4);
@@ -96,9 +109,11 @@ mod tests {
         assert_eq!(prefs.context_menu_background_opacity, 0.65);
         prefs.context_menu_blur_size = 11.0;
         prefs.context_menu_blur_passes = 7;
+        prefs.animation_preference = super::AnimationPreference::Disabled;
         let restored: Preferences = serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
         assert_eq!(restored.context_menu_blur_size, 11.0);
         assert_eq!(restored.context_menu_blur_passes, 7);
+        assert_eq!(restored.animation_preference, super::AnimationPreference::Disabled);
     }
 
     #[test]

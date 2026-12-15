@@ -92,7 +92,7 @@ fn breadcrumbs(state: &MainWindow, surface: Hsla, cx: &mut Context<MainWindow>) 
 /// Draw after the file pane so completion rows remain above its content.
 pub fn suggestions_overlay(state: &MainWindow, window_width: f32, cx: &mut Context<MainWindow>) -> AnyElement {
     let palette = cx.theme().clone();
-    div().absolute().top(px(110.)).left(px(left_inset(state) + 12.)).w(px(location_width(state, window_width))).flex()
+    let overlay = div().absolute().top(px(110.)).left(px(left_inset(state) + 12.)).w(px(location_width(state, window_width))).flex()
         .child(div().w_full()
             .when(!state.path_bar.suggestions.is_empty(), |list| menu_surface::style(list, cx)
                 .p(px(5.)).rounded(cx.theme().radius)
@@ -115,6 +115,6 @@ pub fn suggestions_overlay(state: &MainWindow, window_width: f32, cx: &mut Conte
                             cx.notify();
                         }
                     }))
-            })))
-        .into_any_element()
+            })));
+    crate::animations::fade_in(overlay, "path-suggestions", crate::animations::SUGGESTIONS, cx).into_any_element()
 }

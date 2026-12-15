@@ -2,6 +2,7 @@
 
 pub mod image_metadata;
 pub mod system;
+mod executable;
 
 use std::{fs, path::Path, time::{SystemTime, UNIX_EPOCH}};
 use gpui_kit::*;
@@ -106,6 +107,7 @@ pub fn view(path: &Path, state: &MainWindow, cx: &mut Context<MainWindow>) -> An
             .child(info_row("Group", group, cx))
             .child(info_row("Permissions", if is_symlink {"Not applicable".into()} else {format!("{:04o}", mode)}, cx))
             .when(!is_symlink, |rows| rows.child(permission_controls(path, mode, cx)))
+            .when(meta.is_file() && !is_symlink, |rows| rows.child(executable::control(path, mode, cx)))
             .when(meta.is_file(), |rows| rows.child(info_row("Executable", if mode & 0o111 != 0 {"Yes"} else {"No"}.into(), cx))));
     let filesystem = state.properties_filesystem.as_ref().map(|(kind, _, _)| kind.clone()).unwrap_or_else(|| if state.properties_metadata_loading {"Checking…".into()} else {"Unavailable".into()});
     details = details.child(info_row("Filesystem", filesystem, cx));
