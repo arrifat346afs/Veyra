@@ -1,14 +1,13 @@
 use gpui_kit::*;
 use gpui_kit::prelude::*;
 use crate::windows::MainWindow;
-use super::{navigation, search, views, menu, app_menu};
+use super::{navigation, search, views, app_menu};
 use gpui_kit_assets::IconName;
 
 pub fn topbar(state: &MainWindow, window: &mut Window, cx: &mut Context<MainWindow>) -> AnyElement {
     div().w_full().flex_shrink_0().flex().items_center().gap(px(8.))
         .px(px(12.)).py(px(12.))
-        .child(menu::sidebar_toggle(state.preferences.foreground_alpha(), cx))
-        .child(navigation::navigation(state, cx))
+        .child(navigation::controls(state, cx))
         .when(crate::services::trash::is_trash_location(&state.current_dir), |bar| {
             bar.child(super::button::button("empty-trash", IconName::Trash, "Empty Trash…", state.preferences.foreground_alpha(), cx)
                 .on_click(cx.listener(|state, _, window, cx| {

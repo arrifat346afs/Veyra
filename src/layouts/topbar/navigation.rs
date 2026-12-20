@@ -2,6 +2,12 @@ use gpui_kit::*;
 use gpui_kit_assets::IconName;
 use super::button::button;
 use crate::windows::MainWindow;
+pub fn controls(state: &MainWindow, cx: &mut Context<MainWindow>) -> impl IntoElement {
+    div().flex().flex_shrink_0().items_center().gap(px(8.))
+        .child(super::menu::sidebar_toggle(state.preferences.foreground_alpha(), cx))
+        .child(navigation(state, cx))
+}
+
 pub fn navigation(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
     let back = !state.back_history.is_empty();
     let forward = !state.forward_history.is_empty();

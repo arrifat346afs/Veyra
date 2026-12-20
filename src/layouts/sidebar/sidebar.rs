@@ -37,9 +37,6 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
     destinations.extend(saved_bookmarks.iter().map(|bookmark| bookmark.path.clone()));
     destinations.extend(mounted_locations.iter().filter_map(|place| place.path().map(Path::to_path_buf)));
     let highlighted = highlighted_path(current_dir, &destinations);
-    // Copy the semantic palette before attaching listeners, so the complete
-    // sidebar follows the active theme without embedding color values here.
-    let palette = cx.theme().clone();
     let mut places = vec![
         ("place:recent".into(), "Recent".into(), location_row("Recent", IconName::Clock3, crate::services::navigation::recent_location(), highlighted, cx).into_any_element()),
         ("place:starred".into(), "Starred".into(), location_row("Starred", IconName::Star, crate::services::navigation::starred_location(), highlighted, cx).into_any_element()),
@@ -73,7 +70,7 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
     let places = super::ordering::rows(places, cx);
 
     div().id("bookmark-drop-target").w(px(WIDTH)).flex_shrink_0().h_full().flex().flex_col().gap(px(4.0)).overflow_y_scroll()
-        .px(px(12.0)).py(px(12.0))
+        .px(px(12.0)).pb(px(12.0))
         .drag_over::<crate::components::folder_drag::FolderDrag>(|style, _, _, cx| {
             style.bg(cx.theme().primary.opacity(0.12))
         })
@@ -82,8 +79,6 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
                 crate::context_menu::actions::bookmark(&drag.paths[0], state, window, cx);
             }
         }))
-        .child(div().px(px(14.0)).h(px(38.)).flex().items_center()
-            .text_size(px(13.)).text_color(palette.link).child("Places"))
         .children(places)
 }
 

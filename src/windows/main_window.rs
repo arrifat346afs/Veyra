@@ -486,7 +486,7 @@ impl Render for MainWindow {
                     .rounded(palette.radius).overflow_hidden()
                     .child(path_bar).child(browser)
                     .children(terminal_panel)));
-        let mut body = div().flex().size_full().min_h(px(0.)).min_w(px(0.));
+        let mut body = div().flex().flex_1().w_full().min_h(px(0.)).min_w(px(0.));
         if self.show_sidebar {
             body = body.child(sidebar::sidebar(&self.current_dir, cx));
         } else {
@@ -495,9 +495,8 @@ impl Render for MainWindow {
         let mut root = div().relative().size_full().flex().flex_col().rounded(palette.radius).overflow_hidden().text_color(palette.foreground)
             .bg(palette.muted.opacity(self.preferences.window_opacity.min(100) as f32 / 100.))
             .child(frame.background(palette.background.opacity(self.preferences.foreground_alpha()), palette.radius));
-        root = root.child(body.child(div().flex_1().min_h(px(0.)).min_w(px(0.)).h_full().flex().flex_col()
+        root = root.child(toolbar).child(body.child(div().flex_1().min_h(px(0.)).min_w(px(0.)).h_full().flex().flex_col()
             .when(self.tabs.len() > 1, |column| column.child(crate::layouts::tabs::view(self, cx)))
-            .child(toolbar)
             .child(workspace)
             .children(self.picker.as_ref().map(|_| crate::picker::footer(self,cx)))));
         if self.path_bar.editing { root = root.child(crate::components::path_bar::suggestions_overlay(self,window_width,cx)); }
