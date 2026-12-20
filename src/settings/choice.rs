@@ -7,7 +7,7 @@ use crate::windows::MainWindow;
 use super::preferences::Preferences;
 pub fn choice(title: &'static str, labels: &'static [&'static str], selected: usize, set: fn(&mut Preferences,usize), cx: &mut Context<MainWindow>) -> AnyElement {
     let palette = cx.theme().clone();
-    div().flex().flex_wrap().gap(px(4.)).children(labels.iter().enumerate().map(|(index,label)| {
+    div().flex().flex_shrink_0().flex_wrap().gap(px(4.)).children(labels.iter().enumerate().map(|(index,label)| {
         let active = index == selected;
         Button::new(format!("setting-{title}-{index}"))
             .label(if active {format!("✓ {label}")} else {(*label).to_owned()})

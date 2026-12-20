@@ -1,4 +1,5 @@
 mod app;
+mod updates;
 mod animations;
 mod settings;
 mod keyboard_shortcuts;

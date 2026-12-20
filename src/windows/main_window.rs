@@ -517,6 +517,10 @@ impl Render for MainWindow {
         if let Some(path) = self.properties_dialog.clone() { root = root.child(crate::properties::view(&path,self,cx)); }
         if self.batch_rename.is_some() { root = root.child(crate::batch_rename::view(self,cx)); }
         if self.application_chooser.is_some() {root=root.child(crate::context_menu::application_chooser::view(self,cx));}
+        if self.picker.is_none() && self.file_dialog.is_none() && self.properties_dialog.is_none()
+            && self.application_chooser.is_none() && self.batch_rename.is_none() && self.connect_dialog.is_none() {
+            root = root.children(crate::updates::view(cx));
+        }
         let root = root
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(super::mouse_navigation::back))
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Forward), cx.listener(super::mouse_navigation::forward));

@@ -10,6 +10,7 @@ pub fn run(picker: Option<crate::picker::Request>) {
         .with_assets(gpui_kit_assets::AllAssets)
         .run(move |cx| {
             init(cx);
+            if picker.is_none() { crate::updates::start(cx); }
             crate::context_menu::cut_indicator::start(cx);
             Theme::change(ThemeMode::Dark, None, cx);
             if picker.is_some() {

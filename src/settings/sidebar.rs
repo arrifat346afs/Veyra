@@ -12,7 +12,7 @@ const PAGES: [Page; 5] = [
     Page { title: "Appearance", description: "Theme, sizes, corners, menus", icon: IconName::Palette },
     Page { title: "Behaviour", description: "Thumbnails and search", icon: IconName::Settings },
     Page { title: "Devices", description: "Drives and connections", icon: IconName::HardDrive },
-    Page { title: "About", description: "App details, shortcuts", icon: IconName::Info },
+    Page { title: "About", description: "App details, updates, shortcuts", icon: IconName::Info },
 ];
 
 pub fn title(index: usize) -> &'static str { PAGES[index].title }

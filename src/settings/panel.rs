@@ -16,6 +16,8 @@ pub fn panel(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
         .children(((state.settings_page == 1 && query.is_empty()) || (!query.is_empty() && super::context_menu_appearance::matches(&query))).then(|| super::context_menu_appearance::view(state,cx)))
         .children(((query.is_empty() && state.settings_page == 0) || (!query.is_empty() && super::file_picker::matches(&query))).then(|| super::file_picker::view(state,cx)))
         .children(((query.is_empty() && state.settings_page == 2) || (!query.is_empty() && super::thumbnail_cache::matches(&query))).then(|| super::thumbnail_cache::view(state,cx)));
+    let body = body.children(((query.is_empty() && state.settings_page == 4) || (!query.is_empty() && crate::updates::matches(&query)))
+        .then(|| crate::updates::settings_view(state.preferences.foreground_alpha(), cx)));
     let body = crate::animations::fade_in(
         body,
         format!("settings-content-{}-{}", state.settings_page, query.is_empty()),

@@ -6,6 +6,8 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 
 ## 1. File management
 
+Pacman installations check GitHub for a newer stable Veyra release at startup and every six hours. Settings → About → Updates also provides Check for updates, the current version, status/error feedback, Download update, Install update, and a GitHub Releases link. This section is searchable from Settings. The popup and settings share update/download state: Later hides the popup while the update remains available in About. Downloads verify the published SHA-256 checksum and package identity. Clicking Install update confirms the package transaction and opens the desktop's administrator-password popup through polkit; Veyra never collects or stores the password. After authorization, `pkexec /usr/bin/pacman -U --noconfirm -- <package>` installs it without a terminal. Veyra reports success, cancellation, or failure and retains cancelled/failed downloads for retry. Restart Veyra after a successful installation. Checks, downloads, and installation waits run off the UI thread; packages and installer logs remain in the user's Veyra update cache. Requires curl, polkit, and a running graphical polkit authentication agent. Updates are never installed without clicking Install update.
+
 | Feature | Status | Notes |
 |---|---|---|
 | Create files and folders | ✅ | New folder and empty text document. |
@@ -166,6 +168,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Default view preferences | ✅ | Grid/list/column choice is persisted; the selected choice uses the primary button style. |
 | Icon sizing | ✅ | Adjustable and persisted. |
 | Interface density | ✅ | Spacious, Comfortable, and Compact choices in Appearance settings. |
+| Settings choice layout | ✅ | Settings descriptions wrap within their row while choice buttons retain enough width to keep all options visible. |
 | Settings sidebar | ✅ | Search and page navigation use icon cards with descriptions and a selected state; an icon closes the settings window. Shapes follow the saved corner radius. |
 | Material motion and corners | ✅ | Shared motion policy uses GPUI's time-based animations and reduced-motion support. Appearance settings offer System Default (reads GNOME's animation setting or the desktop portal's reduced-motion preference, falling back to motion enabled), Enabled, and Disabled. Menus, dialogs, path suggestions, directory changes, settings panels, and quick preview use brief fades or subtle slides; tooltips, notifications, switches, and tab indicators use GPUI Kit motion. Corner radius follows the saved value, including 0 for square corners. |
 | Popup backdrop blur and transparency | ✅ | Context menus, toolbar dropdowns, location autocomplete, file-type menus, dialogs, properties, app chooser, batch rename, and popup notices share the blur and opacity controls in Appearance preferences. |

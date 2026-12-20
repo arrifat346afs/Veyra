@@ -1,14 +1,15 @@
 # Maintainer: Ar Rifat <arrifat346afs@users.noreply.github.com>
 
 pkgname=veyra
-pkgver=0.1.11
+pkgver=0.1.12
 pkgrel=1
 pkgdesc="A file manager for Linux built with GPUI"
 arch=('x86_64')
 url="https://github.com/arrifat346afs/Veyra"
 license=('unknown') # the repo ships no LICENSE file yet
-depends=('glib2' 'gcc-libs' 'glibc' 'mesa' 'wayland' 'libxkbcommon' 'libxkbcommon-x11' 'libx11' 'libxcb' 'fontconfig' 'freetype2')
+depends=('glib2' 'gcc-libs' 'glibc' 'mesa' 'wayland' 'libxkbcommon' 'libxkbcommon-x11' 'libx11' 'libxcb' 'fontconfig' 'freetype2' 'curl' 'polkit')
 optdepends=(
+  'polkit-agent: graphical administrator-password popup for updates'
   'papirus-icon-theme: file and folder icons'
   'poppler: PDF previews'
   'ffmpegthumbnailer: video thumbnails'
