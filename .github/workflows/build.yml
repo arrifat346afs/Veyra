@@ -51,6 +51,11 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked --jobs 2
 
+      - name: Test native graphics startup policy and memory benchmark
+        run: |
+          cargo test --release --locked --jobs 2 -p gpui-pre-wgpu --test native_context
+          python3 -m unittest discover -s scripts/tests -v
+
       - name: Package application
         run: |
           mkdir -p dist/veyra-linux-x86_64

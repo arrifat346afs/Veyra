@@ -194,3 +194,7 @@ priority = -1
 [lints.rust.unexpected_cfgs]
 level = "allow"
 priority = 0
+
+[[test]]
+name = "native_context"
+path = "tests/native_context.rs"
