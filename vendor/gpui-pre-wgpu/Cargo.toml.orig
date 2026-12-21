@@ -59,3 +59,7 @@ workspace = true
 [[bench]]
 name = "layout_line"
 harness = false
+
+[[test]]
+name = "native_context"
+path = "tests/native_context.rs"

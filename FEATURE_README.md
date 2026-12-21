@@ -65,6 +65,8 @@ Pacman installations check GitHub for a newer stable Veyra release at startup an
 
 ## 4. File views
 
+Native rendering first tries hardware Vulkan without initializing unused OpenGL drivers. If it cannot configure the window, startup retries the existing Vulkan/OpenGL selection (including software rendering); windows share the chosen context, and device-loss recovery keeps its existing hardware-only policy. `WGPU_BACKEND` can explicitly select a backend for diagnosis. See [idle-memory findings and reproduction](docs/idle-memory.md) for measured results, memory-counter caveats, compatibility limits, and the isolated benchmark script.
+
 | Feature | Status | Notes |
 |---|---|---|
 | Grid view | ✅ | Supported. |
