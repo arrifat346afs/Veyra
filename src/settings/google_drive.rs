@@ -1,15 +1,16 @@
 //! Google Drive setup and mounting through rclone's OAuth and FUSE support.
-use std::{
-    fs::{self, OpenOptions},
-    os::{fd::AsRawFd, unix::fs::OpenOptionsExt},
-    path::{Path, PathBuf},
-    process::Command,
+use std::path::Path;
+
+use crate::services::google_drive::{
+    self, connected, mount, mounted, rclone_installed, setup, unmount,
 };
+pub use crate::services::google_drive::{mount_path, signature};
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable, Icon,
     button::{Button, ButtonVariants},
     input::{Input, InputState},
+    menu::{ContextMenuExt, PopupMenuItem},
 };
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -17,7 +18,6 @@ use gpui_kit_assets::IconName;
 
 use crate::windows::MainWindow;
 
-const REMOTE: &str = "veyra-google-drive";
 const GUIDE: &str = "https://rclone.org/drive/#making-your-own-client-id";
 
 pub struct Form {
@@ -29,236 +29,13 @@ pub struct Form {
 pub struct State {
     form: Option<Form>,
     busy: bool,
+    confirm_remove: bool,
     error: Option<String>,
 }
 
 pub fn reset_form(state: &mut MainWindow) {
     state.google_drive.form = None;
-}
-
-fn home() -> PathBuf {
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/"))
-}
-
-fn config_path() -> PathBuf {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home().join(".config"))
-        .join("veyra/google-drive.conf")
-}
-
-pub fn mount_path() -> PathBuf {
-    std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home().join(".local/share"))
-        .join("veyra/google-drive")
-}
-
-fn has_token(config: &str) -> bool {
-    let mut in_remote = false;
-    for line in config.lines() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            in_remote = line == format!("[{REMOTE}]");
-        } else if in_remote
-            && line
-                .split_once('=')
-                .is_some_and(|(key, token)| key.trim() == "token" && !token.trim().is_empty())
-        {
-            return true;
-        }
-    }
-    false
-}
-
-fn connected() -> bool {
-    fs::read_to_string(config_path()).is_ok_and(|config| has_token(&config))
-}
-
-fn rclone_installed() -> bool {
-    std::env::var_os("PATH").is_some_and(|path| {
-        std::env::split_paths(&path).any(|directory| directory.join("rclone").is_file())
-    })
-}
-
-fn decode_mount_path(path: &str) -> String {
-    path.replace("\\040", " ")
-        .replace("\\011", "\t")
-        .replace("\\012", "\n")
-        .replace("\\134", "\\")
-}
-
-fn mount_status(mountinfo: &str, path: &Path) -> bool {
-    mountinfo.lines().any(|line| {
-        let Some((left, right)) = line.split_once(" - ") else {
-            return false;
-        };
-        left.split_whitespace()
-            .nth(4)
-            .is_some_and(|mount| decode_mount_path(mount) == path.to_string_lossy())
-            && right.split_whitespace().next() == Some("fuse.rclone")
-    })
-}
-
-fn mounted() -> bool {
-    fs::read_to_string("/proc/self/mountinfo")
-        .is_ok_and(|mountinfo| mount_status(&mountinfo, &mount_path()))
-}
-
-pub fn signature() -> String {
-    let config = config_path();
-    let modified = fs::metadata(config)
-        .and_then(|metadata| metadata.modified())
-        .ok();
-    format!("google-drive:{modified:?}:{}", mounted())
-}
-
-fn rclone(args: &[&str]) -> Result<(), String> {
-    let output = Command::new("rclone")
-        .args(args)
-        .output()
-        .map_err(|error| {
-            if error.kind() == std::io::ErrorKind::NotFound {
-                "Install rclone first (on CachyOS: sudo pacman -S rclone).".to_owned()
-            } else {
-                format!("Could not start rclone: {error}")
-            }
-        })?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        let detail = String::from_utf8_lossy(&output.stderr);
-        Err(if detail.trim().is_empty() {
-            format!("rclone exited with {}", output.status)
-        } else {
-            detail.trim().to_owned()
-        })
-    }
-}
-
-fn lock_config() -> Result<fs::File, String> {
-    let directory = config_path().parent().unwrap().to_path_buf();
-    fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .mode(0o600)
-        .open(directory.join("google-drive.lock"))
-        .map_err(|error| error.to_string())?;
-    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-        return Err("Another Google Drive setup is already running.".into());
-    }
-    Ok(file)
-}
-
-fn setup(client_id: String, client_secret: String) -> Result<(), String> {
-    if client_id.is_empty()
-        || client_secret.is_empty()
-        || client_id.contains(['\n', '\r'])
-        || client_secret.contains(['\n', '\r'])
-    {
-        return Err("Enter the client ID and secret from a Google OAuth Desktop app.".into());
-    }
-    let _lock = lock_config()?;
-    if connected() {
-        return Err("Google Drive is already connected.".into());
-    }
-    let config = config_path();
-    if config.exists() {
-        fs::remove_file(&config).map_err(|error| error.to_string())?;
-    }
-    let file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&config)
-        .map_err(|error| error.to_string())?;
-    drop(file);
-    let config_arg = config.to_string_lossy().to_string();
-    let result = rclone(&[
-        "config",
-        "create",
-        REMOTE,
-        "drive",
-        "client_id",
-        &client_id,
-        "client_secret",
-        &client_secret,
-        "scope",
-        "drive",
-        "--auto-confirm",
-        "--no-output",
-        "--config",
-        &config_arg,
-    ])
-    .map_err(|error| {
-        error
-            .replace(&client_id, "[client ID]")
-            .replace(&client_secret, "[client secret]")
-    });
-    if !connected() {
-        let _ = fs::remove_file(config);
-    }
-    result?;
-    if !connected() {
-        return Err("Google authorization did not finish. Try Connect again.".into());
-    }
-    mount()
-}
-
-fn mount() -> Result<(), String> {
-    if !connected() {
-        return Err("Connect Google Drive before mounting it.".into());
-    }
-    if mounted() {
-        return Ok(());
-    }
-    let path = mount_path();
-    fs::create_dir_all(&path).map_err(|error| error.to_string())?;
-    if fs::read_dir(&path)
-        .map_err(|error| error.to_string())?
-        .next()
-        .is_some()
-    {
-        return Err("The Google Drive mount folder is not empty.".into());
-    }
-    let config = config_path();
-    let path_arg = path.to_string_lossy().to_string();
-    let config_arg = config.to_string_lossy().to_string();
-    rclone(&[
-        "mount",
-        &format!("{REMOTE}:"),
-        &path_arg,
-        "--config",
-        &config_arg,
-        "--vfs-cache-mode",
-        "writes",
-        "--daemon",
-    ])?;
-    if mounted() {
-        Ok(())
-    } else {
-        Err("rclone finished, but Google Drive did not mount.".into())
-    }
-}
-
-fn unmount() -> Result<(), String> {
-    if !mounted() {
-        return Ok(());
-    }
-    let output = Command::new("fusermount3")
-        .arg("-u")
-        .arg(mount_path())
-        .output()
-        .map_err(|error| format!("Could not unmount Google Drive: {error}"))?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
-    }
+    state.google_drive.confirm_remove = false;
 }
 
 fn run(
@@ -296,6 +73,9 @@ fn run(
         let _ = owner.update(cx, |state, cx| {
             state.google_drive.busy = false;
             state.google_drive.error = result.err();
+            if state.google_drive.error.is_none() {
+                state.google_drive.confirm_remove = false;
+            }
             cx.notify();
         });
     })
@@ -355,7 +135,7 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
                 .child("Install rclone first. On CachyOS: sudo pacman -S rclone"),
         );
     }
-    if connected() {
+    if connected() || mounted() {
         card = card.child(connected_controls(drive, cx));
     } else if let Some(form) = &drive.form {
         card = card.child(setup_form(form, drive.busy, cx));
@@ -397,6 +177,32 @@ fn connected_controls(drive: &State, cx: &mut Context<MainWindow>) -> AnyElement
                 .text_size(px(12.))
                 .child("Finish uploads before unmounting.")
         }))
+        .child(removal_controls(drive, cx))
+        .into_any_element()
+}
+
+fn removal_controls(drive: &State, cx: &mut Context<MainWindow>) -> AnyElement {
+    if !drive.confirm_remove {
+        return Button::new("google-drive-remove")
+            .label("Remove account…")
+            .disabled(drive.busy)
+            .on_click(cx.listener(|state, _, _, cx| {
+                state.google_drive.confirm_remove = true;
+                cx.notify();
+            }))
+            .into_any_element();
+    }
+    div().flex().flex_col().gap(px(8.))
+        .child(div().whitespace_normal().child("Remove this Google Drive account from Veyra? Drive will be unmounted and its saved sign-in removed. Your files in Google Drive will not be deleted. Finish uploads and leave Drive in all tabs before continuing."))
+        .child(div().flex().flex_wrap().gap(px(8.))
+            .child(Button::new("google-drive-confirm-remove").label("Remove account")
+                .disabled(drive.busy)
+                .on_click(cx.listener(|state, _, _, cx| run(state, google_drive::remove, true, cx))))
+            .child(Button::new("google-drive-cancel-remove").label("Cancel").disabled(drive.busy)
+                .on_click(cx.listener(|state, _, _, cx| {
+                    state.google_drive.confirm_remove = false;
+                    cx.notify();
+                }))))
         .into_any_element()
 }
 
@@ -442,7 +248,7 @@ pub fn sidebar_place(
     current: &Path,
     cx: &mut Context<MainWindow>,
 ) -> Option<(String, String, AnyElement)> {
-    if !connected() {
+    if !connected() && !mounted() {
         return None;
     }
     let path = mount_path();
@@ -450,6 +256,7 @@ pub fn sidebar_place(
     let selected = is_mounted && current == path;
     let palette = cx.theme().clone();
     let label = "Google Drive".to_owned();
+    let owner = cx.entity().downgrade();
     let row = div()
         .id("google-drive-place")
         .h(px(52.))
@@ -486,6 +293,36 @@ pub fn sidebar_place(
                     }),
             ),
         );
+    let row = row.context_menu(move |menu, _, _| {
+        let mount_owner = owner.clone();
+        let settings_owner = owner.clone();
+        menu.item(
+            PopupMenuItem::new(if is_mounted { "Unmount" } else { "Mount" }).on_click(
+                move |_, _, cx| {
+                    let _ = mount_owner.update(cx, |state, cx| {
+                        run(
+                            state,
+                            if is_mounted { unmount } else { mount },
+                            is_mounted,
+                            cx,
+                        );
+                    });
+                },
+            ),
+        )
+        .item(
+            PopupMenuItem::new("Account settings…").on_click(move |_, window, cx| {
+                let _ = settings_owner.update(cx, |state, cx| {
+                    state.settings_page = 3;
+                    state
+                        .settings_search
+                        .update(cx, |input, cx| input.set_value("", window, cx));
+                    super::window::open(state, cx);
+                    cx.notify();
+                });
+            }),
+        )
+    });
     Some(("place:google-drive".into(), label, row.into_any_element()))
 }
 
@@ -493,57 +330,30 @@ pub fn error_view(state: &MainWindow, cx: &mut Context<MainWindow>) -> Option<An
     let error = state.google_drive.error.clone()?;
     let palette = cx.theme().clone();
     Some(
-        crate::components::menu_surface::style(div()
-            .absolute()
-            .bottom(px(16.))
-            .right(px(16.))
-            .max_w(px(420.))
-            .p(px(12.))
-            .rounded(palette.radius)
-            .border_1()
-            .border_color(palette.danger)
-            .flex()
-            .items_center()
-            .gap(px(8.)), cx)
-            .child(div().flex_1().child(error))
-            .child(
-                Button::new("dismiss-google-drive-error")
-                    .label("Dismiss")
-                    .on_click(cx.listener(|state, _, _, cx| {
-                        state.google_drive.error = None;
-                        cx.notify();
-                    })),
-            )
-            .into_any_element(),
+        crate::components::menu_surface::style(
+            div()
+                .absolute()
+                .bottom(px(16.))
+                .right(px(16.))
+                .max_w(px(420.))
+                .p(px(12.))
+                .rounded(palette.radius)
+                .border_1()
+                .border_color(palette.danger)
+                .flex()
+                .items_center()
+                .gap(px(8.)),
+            cx,
+        )
+        .child(div().flex_1().child(error))
+        .child(
+            Button::new("dismiss-google-drive-error")
+                .label("Dismiss")
+                .on_click(cx.listener(|state, _, _, cx| {
+                    state.google_drive.error = None;
+                    cx.notify();
+                })),
+        )
+        .into_any_element(),
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{has_token, mount_status};
-    use std::path::Path;
-
-    #[test]
-    fn token_requires_a_nonempty_value() {
-        assert!(!has_token("[veyra-google-drive]\ntype = drive\ntoken = \n"));
-        assert!(!has_token("[other]\ntoken = abc\n"));
-        assert!(has_token(
-            "[veyra-google-drive]\ntype = drive\ntoken = {\"access_token\":\"x\"}\n"
-        ));
-        assert!(has_token(
-            "[veyra-google-drive]\ntoken={\"access_token\":\"x\"}\n"
-        ));
-    }
-
-    #[test]
-    fn only_rclone_mount_at_the_exact_path_counts() {
-        let path = Path::new("/home/a b/.local/share/veyra/google-drive");
-        let mountinfo = "30 20 0:45 / /home/a\\040b/.local/share/veyra/google-drive rw - fuse.rclone veyra-google-drive: rw\n";
-        assert!(mount_status(mountinfo, path));
-        assert!(!mount_status(mountinfo, Path::new("/home/a b/other")));
-        assert!(!mount_status(
-            &mountinfo.replace("fuse.rclone", "ext4"),
-            path
-        ));
-    }
 }

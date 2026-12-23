@@ -15,13 +15,13 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
         ))
         .child(super::google_drive::view(state, cx))
         .child(div().flex().flex_col().gap(px(8.))
-            .child(Button::new("add-online-account").label("Other online accounts")
+            .child(Button::new("add-online-account").label("Manage online accounts")
                 .on_click(cx.listener(|state, _, _, cx| {
                     state.settings_error = launch_online_accounts().err();
                     cx.notify();
                 })))
             .child(div().text_size(px(12.)).text_color(palette.muted_foreground).child(
-                "GNOME Online Accounts can add file providers whose GVfs backend is installed, such as WebDAV or Nextcloud. Google Drive setup is above.",
+                "Add or remove accounts managed by GNOME in its Online Accounts panel. Supported file providers appear in the sidebar. Manage Veyra’s own Google Drive connection above.",
             )))
         .child(if state.connect_dialog.is_some() {
             crate::places::connect_view(state, cx)

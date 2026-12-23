@@ -8,3 +8,4 @@ pub mod folder_icons;
 pub mod archives;
 pub mod trash;
 pub mod updates;
+pub mod google_drive;
