@@ -1,7 +1,6 @@
 mod main_window;
 pub(crate) mod tabs;
 mod directory_watch;
-pub(crate) mod terminal;
 pub(crate) mod split_view;
 mod mouse_navigation;
 

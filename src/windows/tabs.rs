@@ -61,6 +61,13 @@ impl Tabs {
 }
 
 impl MainWindow {
+    fn retain_tab_previews(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let active = self.selection.geometry.borrow();
+        let inactive = self.split_view.as_ref().map(|split| split.inactive.selection.geometry.borrow());
+        let paths = active.items.keys().chain(inactive.iter().flat_map(|pane| pane.items.keys()));
+        crate::thumbnails::retain_tab_previews(paths, self.thumbnail_generation, window, cx);
+    }
+
     fn store_active_history(&mut self) {
         self.tabs.store_history(&self.back_history, &self.forward_history);
     }
@@ -87,6 +94,7 @@ impl MainWindow {
     }
 
     pub(crate) fn open_in_new_tab(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.retain_tab_previews(window, cx);
         self.store_active_history();
         self.store_split_for_tab();
         self.tabs.locations.push(path.clone());
@@ -94,12 +102,13 @@ impl MainWindow {
         self.tabs.histories.push((Vec::new(), Vec::new()));
         self.tabs.active = self.tabs.locations.len() - 1;
         self.restore_active_history();
-        self.load_directory(path, window, cx);
+        self.show_tab_directory(path, window, cx);
     }
 
     pub(crate) fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.current_dir.clone();
         let had_split = self.split_view.is_some();
+        if had_split { self.retain_tab_previews(window, cx); }
         self.store_active_history();
         self.store_split_for_tab();
         self.tabs.locations.push(path.clone());
@@ -107,18 +116,19 @@ impl MainWindow {
         self.tabs.histories.push((Vec::new(), Vec::new()));
         self.tabs.active = self.tabs.locations.len() - 1;
         self.restore_active_history();
-        if had_split { self.load_directory(path, window, cx); }
+        if had_split { self.show_tab_directory(path, window, cx); }
         else { self.remember_location(); cx.notify(); self.focus.focus(window, cx); }
     }
 
     pub(crate) fn switch_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         if index >= self.tabs.locations.len() || index == self.tabs.active { return; }
+        self.retain_tab_previews(window, cx);
         self.store_active_history();
         self.store_split_for_tab();
         self.tabs.active = index;
         let path = self.tabs.locations[index].clone();
         self.restore_active_history();
-        self.load_directory(path, window, cx);
+        self.show_tab_directory(path, window, cx);
         self.restore_split_for_tab();
     }
 
@@ -133,7 +143,10 @@ impl MainWindow {
             return;
         }
         let was_active = index == self.tabs.active;
-        if was_active { self.store_active_history(); }
+        if was_active {
+            self.retain_tab_previews(window, cx);
+            self.store_active_history();
+        }
         self.tabs.locations.remove(index);
         self.tabs.splits.remove(index);
         self.tabs.histories.remove(index);
@@ -149,7 +162,7 @@ impl MainWindow {
         self.tabs.active = self.tabs.active.min(self.tabs.locations.len() - 1);
         let path = self.tabs.locations[self.tabs.active].clone();
         self.restore_active_history();
-        self.load_directory(path, window, cx);
+        self.show_tab_directory(path, window, cx);
         self.restore_split_for_tab();
     }
 }

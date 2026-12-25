@@ -57,6 +57,7 @@ pub struct TabBar {
     last_empty_space: AnyElement,
     selected_index: Option<usize>,
     variant: TabVariant,
+    show_baseline: bool,
     size: Size,
     menu: bool,
     max_width: Option<Pixels>,
@@ -76,6 +77,7 @@ impl TabBar {
             prefix: None,
             suffix: None,
             variant: TabVariant::default(),
+            show_baseline: true,
             size: Size::default(),
             last_empty_space: div().w_3().into_any_element(),
             selected_index: None,
@@ -112,6 +114,13 @@ impl TabBar {
     /// Set the Tab variant to Underline, all children will inherit the variant.
     pub fn underline(mut self) -> Self {
         self.variant = TabVariant::Underline;
+        self
+    }
+
+    /// Show the full-width baseline for Tab and Underline variants.
+    /// This does not affect the selected tab's indicator.
+    pub fn show_baseline(mut self, show: bool) -> Self {
+        self.show_baseline = show;
         self
     }
 
@@ -641,7 +650,7 @@ impl RenderOnce for TabBar {
             .bg(bg)
             .text_color(cx.theme().tab_foreground)
             .when(
-                self.variant == TabVariant::Underline || self.variant == TabVariant::Tab,
+                self.show_baseline && matches!(self.variant, TabVariant::Underline | TabVariant::Tab),
                 |this| {
                     this.child(
                         div()

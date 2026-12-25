@@ -6,7 +6,7 @@ This checklist compares the requested GNOME Nautilus feature set with the code c
 
 ## 1. File management
 
-Pacman installations check GitHub for a newer stable Veyra release at startup and every six hours. Settings → About → Updates also provides Check for updates, the current version, status/error feedback, Download update, Install update, and a GitHub Releases link. This section is searchable from Settings. The popup and settings share update/download state: Later hides the popup while the update remains available in About. Downloads verify the published SHA-256 checksum and package identity. Clicking Install update confirms the package transaction and opens the desktop's administrator-password popup through polkit; Veyra never collects or stores the password. After authorization, `pkexec /usr/bin/pacman -U --noconfirm -- <package>` installs it without a terminal. Veyra reports success, cancellation, or failure and retains cancelled/failed downloads for retry. Restart Veyra after a successful installation. Checks, downloads, and installation waits run off the UI thread; packages and installer logs remain in the user's Veyra update cache. Requires curl, polkit, and a running graphical polkit authentication agent. Updates are never installed without clicking Install update.
+Pacman installations check GitHub for a newer stable Veyra release at startup and every six hours. Settings → About → Updates also provides Check for updates, the current version, status/error feedback, Download update, Install update, and a GitHub Releases link. This section is searchable from Settings. The popup and settings share update/download state: Later hides the popup while the update remains available in About. Both show a compact download progress bar with a percentage when the package size is known, followed by a separate verification status for the published SHA-256 checksum and package identity. Clicking Install update confirms the package transaction and opens the desktop's administrator-password popup through polkit; Veyra never collects or stores the password. After authorization, `pkexec /usr/bin/pacman -U --noconfirm -- <package>` installs it without a terminal. Veyra reports success, cancellation, or failure and retains cancelled/failed downloads for retry. Restart Veyra after a successful installation. Checks, downloads, and installation waits run off the UI thread; packages and installer logs remain in the user's Veyra update cache. Requires curl, polkit, and a running graphical polkit authentication agent. Updates are never installed without clicking Install update.
 
 | Feature | Status | Notes |
 |---|---|---|
@@ -20,7 +20,7 @@ Pacman installations check GitHub for a newer stable Veyra release at startup an
 | Permanent deletion | ✅ | Confirmation before deletion. |
 | Undo and redo | ✅ | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z and toolbar buttons reverse/replay create, rename, batch rename, links, copy/paste, moves, trash/restore, conflict replacements, archive creation and extraction. Permanent deletion and emptying Trash remain irreversible. |
 | Create symbolic links | ✅ | Paste as link and a selected-item link wizard with a custom destination name. |
-| Drag and drop | ✅ | Internal moves, native file-URI drops into the pane/folders/sidebar places, outbound single- or multi-selection file drags, and folder bookmarking are supported. External drops copy; internal drags move. |
+| Drag and drop | ✅ | Internal moves, native file-URI drops into the pane/folders/sidebar places, outbound single- or multi-selection file drags, and folder bookmarking are supported. File previews follow below and to the right of the pointer. External drops copy; internal drags move. |
 | File operation progress | ✅ | Long-running operations report completed/total items and the current item name, including copy, move, trash, restore, delete, batch rename, and empty Trash. |
 | File conflict handling | ✅ | Copy and move conflicts offer Replace, Skip, Keep Both, or Cancel. Same-folder copies automatically create numbered duplicates; replace keeps the previous item in Trash for undo. |
 
@@ -33,10 +33,10 @@ Pacman installations check GitHub for a newer stable Veyra release at startup an
 | Parent folder navigation | ✅ | Backspace shortcut. |
 | Breadcrumb navigation | ✅ | Clickable path segments. |
 | Editable path bar | ✅ | Double-click the path; type a path and use folder suggestions. |
-| Multiple tabs | ✅ | Ctrl+T opens a tab. With multiple tabs, a strip in the main pane above the toolbar lets you switch tabs with an animated selection indicator, close any tab, or add one from the far right; the sidebar stays in place. Ctrl+Tab switches tabs, and Ctrl+W closes the active tab. Open tabs and the active tab return on normal launch. Folder scroll position is remembered while browsing. |
+| Multiple tabs | ✅ | Ctrl+T opens a tab. With multiple tabs, the strip above the path bar underlines only the active tab, without a full-width divider. Close any tab or add one from the far right; the sidebar stays in place. Tap Ctrl+Tab to switch once, or hold it to cycle at the system keyboard repeat rate. Ctrl+W closes the active tab. Open tabs and the active tab return on normal launch. Folder scroll position is remembered while browsing. |
 | Multiple windows | ✅ | The three-dot menu or Ctrl+N opens an independent file-browser window at the current folder. Folder context menus open the selected folder in a new window; settings and picker windows remain available. |
 | File picker selection | ✅ | Picker windows use the shared sidebar, highlight the nearest parent place for nested folders, give grid filenames room to wrap, offer a file-type dropdown, and accept double-clicked files in column view. Right-clicking a file or empty space opens picker actions, including New folder, Show hidden files, and Reload. A plain click narrows a multi-selection. Switching to a single-extension save filter updates matching file names. |
-| Application menu | ✅ | The three-dot toolbar menu lists window and tab actions, open tabs, sorting choices and direction, terminal and split view controls, undo and redo, Preferences, keyboard shortcuts, Help, and About. |
+| Application menu | ✅ | The three-dot toolbar menu lists window and tab actions, open tabs, sorting choices and direction, split view controls, undo and redo, Preferences, keyboard shortcuts, Help, and About. |
 | Restore last location | ✅ | Reopens the last visited folder, or the last active split view with its left and right folders, when starting the application normally. |
 | Live directory updates | ✅ | Applies file operation results to the visible entries without resetting selection or scroll; the watcher picks up external changes and newly added items. |
 | Keyboard shortcuts | ✅ | Navigation, selection, view, file operations, hidden files, and settings shortcuts are available. See the existing README. |
@@ -69,11 +69,11 @@ Native rendering first tries hardware Vulkan without initializing unused OpenGL 
 
 | Feature | Status | Notes |
 |---|---|---|
-| Grid view | ✅ | Supported. |
-| List view | ✅ | Supported. |
+| Grid view | ✅ | Scroll with the wheel or drag the pane's scrollbar. |
+| List view | ✅ | Scroll with the wheel or drag the pane's scrollbar. |
 | Expandable folders in list view | ✅ | Click a folder row's disclosure chevron to show its children inline. Double-click still opens the folder. |
 | Icon zoom controls | ✅ | Adjustable content icon size, including keyboard shortcuts. |
-| File thumbnails | ✅ | Images/GIFs are decoded internally; SVG, video, PDF and Office documents have direct renderers, with registered desktop thumbnailers for additional formats. Previews retain their source aspect ratio within the icon size; navigating away releases decoded previews when only one window is open. |
+| File thumbnails | ✅ | Images/GIFs are decoded internally; SVG, video, PDF and Office documents have direct renderers, with registered desktop thumbnailers for additional formats. Previews retain their aspect ratio. Returning to a tab reuses recent decoded previews while checking for file changes, without replaying the folder fade. |
 | Custom folder icons | ✅ | Choose an image in Veyra's file picker or reset the icon from a folder's context menu; choices persist per folder. |
 | File type icons | ✅ | Uses Papirus icons selected from the system MIME database, with generic fallbacks. Icon lookup and loading are separate from generated thumbnails. |
 | File sorting | ✅ | Name, size, modified time, or type. |
@@ -173,7 +173,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Settings choice layout | ✅ | Settings descriptions wrap within their row while choice buttons retain enough width to keep all options visible. |
 | Settings sidebar | ✅ | Search and page navigation use icon cards with descriptions and a selected state; an icon closes the settings window. Shapes follow the saved corner radius. |
 | Material motion and corners | ✅ | Shared motion policy uses GPUI's time-based animations and reduced-motion support. Appearance settings offer System Default (reads GNOME's animation setting or the desktop portal's reduced-motion preference, falling back to motion enabled), Enabled, and Disabled. Menus, dialogs, path suggestions, directory changes, settings panels, and quick preview use brief fades or subtle slides; tooltips, notifications, switches, and tab indicators use GPUI Kit motion. Corner radius follows the saved value, including 0 for square corners. |
-| Popup backdrop blur and transparency | ✅ | Context menus, toolbar dropdowns, location autocomplete, file-type menus, dialogs, properties, app chooser, batch rename, and popup notices share the blur and opacity controls in Appearance preferences. |
+| Popup backdrop blur and transparency | ✅ | Context menus, dropdowns, dialogs, and popup notices use the same Window opacity setting as the main background. Popup blur and Foreground opacity remain separate. |
 | Menu highlights | ✅ | Context menus and toolbar popup menus use the current theme's primary background and matching foreground for hovered and keyboard-selected rows. Disabled rows stay muted. |
 | Sorting preferences | ✅ | Sort key, direction, and folders-first behavior are supported. |
 | Thumbnail preferences | ✅ | Thumbnail display can be toggled. |
@@ -223,7 +223,6 @@ Remote browsing and transfers require the matching GVfs protocol backend and `gv
 
 | Feature | Status | Notes |
 |---|---|---|
-| Embedded terminal panel | ✅ | F4 or the application menu opens a shell panel in the current local folder, with keyboard input and scrollback. The session stays in its opening folder when browsing elsewhere. The context-menu action still opens an external terminal. |
 | Dual-pane / split file browsing | ✅ | F3 toggles two independently browsable panes in the current tab; Ctrl+F3 switches the active pane. Each pane keeps its folder, history, selection, and scroll position. Sidebar, path bar, keyboard shortcuts, and file actions target the active pane; files can be dragged between panes. The active split and both folder paths return on normal launch. Switching panes clears the search field; closing the split keeps the active pane. |
 | Git branch and modification status indicators | ❌ | Not implemented. |
 | Persistent full-text search index | 🟡 | Content search scans supported text files on demand; no persistent index is built. |

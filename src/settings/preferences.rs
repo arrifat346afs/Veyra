@@ -33,7 +33,6 @@ pub struct Preferences {
     pub context_menu_blur_passes: u32,
     pub context_menu_blur_vibrancy: f32,
     pub context_menu_blur_noise: f32,
-    pub context_menu_background_opacity: f32,
     #[serde(default)]
     pub animation_preference: AnimationPreference,
 }
@@ -42,7 +41,7 @@ impl Default for Preferences {
         folders_first:true, sort_by:0, icon_size:112, density:1, filename_size:12,
         show_sizes:true, metadata_columns:default_metadata_columns(), case_sensitive:false, show_sidebar:true,
         light_theme:false, home_start:false, last_location:None, last_tabs:None, last_split:None, custom_theme_path:String::new(), custom_theme_enabled:false, window_opacity:100, sidebar_opacity:100, corner_radius:8,
-        context_menu_blur_enabled:true, context_menu_blur_size:6., context_menu_blur_passes:4, context_menu_blur_vibrancy:0.12, context_menu_blur_noise:0.035, context_menu_background_opacity:0.65, animation_preference:AnimationPreference::SystemDefault } }
+        context_menu_blur_enabled:true, context_menu_blur_size:6., context_menu_blur_passes:4, context_menu_blur_vibrancy:0.12, context_menu_blur_noise:0.035, animation_preference:AnimationPreference::SystemDefault } }
 }
 fn default_metadata_columns() -> Vec<String> { vec!["size".into(), "modified".into()] }
 fn path() -> PathBuf {
@@ -51,6 +50,8 @@ fn path() -> PathBuf {
         .join("veyra/settings.json")
 }
 impl Preferences {
+    pub fn window_alpha(&self) -> f32 { self.window_opacity.min(100) as f32 / 100. }
+
     /// Shared alpha for raised grey surfaces throughout the interface.
     pub fn foreground_alpha(&self) -> f32 { self.sidebar_opacity.min(100) as f32 / 100. }
 
@@ -59,7 +60,6 @@ impl Preferences {
         self.context_menu_blur_passes = self.context_menu_blur_passes.clamp(1, 8);
         self.context_menu_blur_vibrancy = finite_clamp(self.context_menu_blur_vibrancy, 0.0, 1.0, 0.12);
         self.context_menu_blur_noise = finite_clamp(self.context_menu_blur_noise, 0.0, 0.15, 0.035);
-        self.context_menu_background_opacity = finite_clamp(self.context_menu_background_opacity, 0.0, 1.0, 0.65);
     }
 
     pub fn load() -> Result<Self, String> {
@@ -98,6 +98,14 @@ mod tests {
     use super::Preferences;
 
     #[test]
+    fn popup_opacity_uses_window_setting_even_with_legacy_menu_opacity() {
+        let prefs: Preferences = serde_json::from_str(
+            r#"{"window_opacity":40,"sidebar_opacity":90,"context_menu_background_opacity":0.8}"#,
+        ).unwrap();
+        assert_eq!(super::super::context_menu_appearance::appearance(&prefs).background_opacity, 0.4);
+    }
+
+    #[test]
     fn old_settings_receive_context_menu_defaults_and_values_round_trip() {
         let mut prefs: Preferences = serde_json::from_str("{}").unwrap();
         assert_eq!(prefs.animation_preference, super::AnimationPreference::SystemDefault);
@@ -106,7 +114,6 @@ mod tests {
         assert_eq!(prefs.context_menu_blur_passes, 4);
         assert_eq!(prefs.context_menu_blur_vibrancy, 0.12);
         assert_eq!(prefs.context_menu_blur_noise, 0.035);
-        assert_eq!(prefs.context_menu_background_opacity, 0.65);
         prefs.context_menu_blur_size = 11.0;
         prefs.context_menu_blur_passes = 7;
         prefs.animation_preference = super::AnimationPreference::Disabled;
@@ -123,12 +130,10 @@ mod tests {
         prefs.context_menu_blur_passes = 99;
         prefs.context_menu_blur_vibrancy = 2.0;
         prefs.context_menu_blur_noise = -1.0;
-        prefs.context_menu_background_opacity = 5.0;
         prefs.sanitize_context_menu_appearance();
         assert_eq!(prefs.context_menu_blur_size, 6.0);
         assert_eq!(prefs.context_menu_blur_passes, 8);
         assert_eq!(prefs.context_menu_blur_vibrancy, 1.0);
         assert_eq!(prefs.context_menu_blur_noise, 0.0);
-        assert_eq!(prefs.context_menu_background_opacity, 1.0);
     }
 }

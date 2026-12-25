@@ -16,8 +16,11 @@ pub(super) fn action(cx: &App) -> Option<Button> {
         Button::new("update-download-install")
             .label(if state.installing {
                 "Installing…"
-            } else if state.busy {
-                "Downloading…"
+            } else if let Some(progress) = state.download_progress {
+                match progress {
+                    crate::services::updates::DownloadProgress::Transferring(_) => "Downloading…",
+                    crate::services::updates::DownloadProgress::Verifying => "Verifying…",
+                }
             } else if ready {
                 "Install update"
             } else {

@@ -17,8 +17,6 @@ pub(crate) fn view(cx: &App) -> Option<AnyElement> {
         "Authorize the update in the desktop's administrator-password popup. Installation will continue here."
     } else if state.installed {
         "Update installed successfully. Restart Veyra to use the new version."
-    } else if busy {
-        "Downloading and verifying the package…"
     } else if ready {
         "Install update will install the downloaded Veyra package after you authorize it in the desktop's administrator-password popup."
     } else {
@@ -49,7 +47,11 @@ pub(crate) fn view(cx: &App) -> Option<AnyElement> {
         } else {
             format!("Veyra {} is available", release.version)
         }))
-        .child(div().text_size(px(13.)).child(text))
+        .children(if let Some(progress) = state.download_progress {
+            Some(super::progress::view("update-popup-progress", progress))
+        } else {
+            Some(div().text_size(px(13.)).child(text).into_any_element())
+        })
         .children(state.error.as_ref().map(|error| {
             div()
                 .text_size(px(12.))

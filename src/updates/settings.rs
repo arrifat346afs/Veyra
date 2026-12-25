@@ -17,8 +17,6 @@ pub(crate) fn view(alpha: f32, cx: &App) -> AnyElement {
         "Authorize the update in the administrator-password popup. Installing…"
     } else if checking {
         "Checking for updates…"
-    } else if busy {
-        "Downloading and verifying the package…"
     } else {
         state
             .and_then(|state| state.status.as_deref())
@@ -28,7 +26,11 @@ pub(crate) fn view(alpha: f32, cx: &App) -> AnyElement {
         .flex().flex_col().gap(px(12.))
         .child(div().text_size(px(18.)).child("Updates"))
         .child(div().text_size(px(13.)).child(format!("Current version: {}", env!("CARGO_PKG_VERSION"))))
-        .child(div().text_size(px(13.)).whitespace_normal().child(status.to_owned()))
+        .child(if let Some(progress) = state.and_then(|state| state.download_progress) {
+            super::progress::view("update-settings-progress", progress)
+        } else {
+            div().text_size(px(13.)).whitespace_normal().child(status.to_owned()).into_any_element()
+        })
         .children(state.and_then(|state| state.error.as_ref()).map(|error| div().text_size(px(12.)).text_color(cx.theme().danger).whitespace_normal().child(error.clone())))
         .child(div().flex().flex_wrap().gap(px(8.))
             .child(Button::new("check-for-updates").label(if checking { "Checking…" } else { "Check for updates" })

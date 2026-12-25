@@ -24,7 +24,7 @@ pub fn panel(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
         cx.theme().motion_tokens().duration_normal,
         cx,
     );
-    let window_alpha = state.preferences.window_opacity.min(100) as f32 / 100.;
+    let window_alpha = state.preferences.window_alpha();
     div().size_full().rounded(palette.radius).overflow_hidden().flex().text_color(palette.foreground)
         .bg(palette.muted.opacity(window_alpha))
         .child(super::sidebar::view(state,cx))

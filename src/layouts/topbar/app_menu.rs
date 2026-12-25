@@ -28,7 +28,6 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
     let folders_first = state.preferences.folders_first;
     let can_undo = !state.undo_history.is_empty() && !state.file_operation_busy;
     let can_redo = !state.redo_history.is_empty() && !state.file_operation_busy;
-    let terminal_open = state.terminal.is_some();
     let split_open = state.split_view.is_some();
     let picker_open = state.picker.is_some();
 
@@ -48,7 +47,6 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
             let undo_owner = owner.clone();
             let redo_owner = owner.clone();
             let preferences_owner = owner.clone();
-            let terminal_owner = owner.clone();
             let split_owner = owner.clone();
             let other_pane_owner = owner.clone();
             let about_owner = owner.clone();
@@ -74,9 +72,6 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
                 .submenu("Sort by", window, cx, move |menu, _, _| {
                     super::sorting::items(menu, sort_by, descending, folders_first, sort_owner.clone())
                 })
-                .item(row("Terminal Panel", "F4").checked(terminal_open).on_click(move |_, window, cx| {
-                    let _ = terminal_owner.update(cx, |state, cx| crate::windows::terminal::toggle(state, window, cx));
-                }))
                 .item(row("Split View", "F3").checked(split_open).disabled(picker_open).on_click(move |_, window, cx| {
                     let _ = split_owner.update(cx, |state, cx| crate::windows::split_view::toggle(state, window, cx));
                 }))
@@ -107,7 +102,6 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
                         .item(row("Search", "Ctrl+F").disabled(true))
                         .item(row("Show Hidden Files", "Ctrl+H").disabled(true))
                         .item(row("Quick Preview", "Space").disabled(true))
-                        .item(row("Terminal Panel", "F4").disabled(true))
                         .item(row("Split View", "F3").disabled(true))
                         .item(row("Focus Other View", "Ctrl+F3").disabled(true))
                 })

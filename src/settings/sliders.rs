@@ -4,7 +4,7 @@ use gpui_kit::component::{ActiveTheme as _, slider::{SliderState, SliderEvent}};
 use crate::windows::MainWindow;
 use super::preferences::Preferences;
 const LABELS: [&str; 5] = ["Icon size", "File name size", "Window opacity", "Foreground opacity", "Corner radius"];
-const DESCRIPTIONS: [&str; 5] = ["Size of Papirus icons in grid view.", "Size of file labels.", "Set opacity for the continuous background beneath the whole application; text and icons stay solid.", "Set opacity for the sidebar, toolbar, buttons, breadcrumbs, and settings cards above the background. Text and controls stay solid.", "Round buttons, hover highlights, drag selections, menus, and settings panels. Set to 0 for square corners."];
+const DESCRIPTIONS: [&str; 5] = ["Size of Papirus icons in grid view.", "Size of file labels.", "Set background opacity for the whole window, context menus, and pop-ups. Text and icons stay solid.", "Set opacity for the sidebar, toolbar, buttons, breadcrumbs, and settings cards above the background. Text and controls stay solid.", "Round buttons, hover highlights, drag selections, menus, and settings panels. Set to 0 for square corners."];
 pub fn create(p: &Preferences, cx: &mut Context<MainWindow>) -> Vec<Entity<SliderState>> {
     let specs = [(48.,192.,8.,p.icon_size),(10.,24.,1.,p.filename_size),(0.,100.,1.,p.window_opacity),(0.,100.,1.,p.sidebar_opacity),(0.,24.,1.,p.corner_radius)];
     specs.into_iter().enumerate().map(|(index,(min,max,step,value))| {
@@ -12,7 +12,20 @@ pub fn create(p: &Preferences, cx: &mut Context<MainWindow>) -> Vec<Entity<Slide
         cx.subscribe(&slider, move |state,_,event: &SliderEvent,cx| {
             let (value,save) = match event { SliderEvent::Change(value)=>(value.start(),false), SliderEvent::Release(value)=>(value.start(),true) };
             let value = value.round() as usize;
-            match index {0=>state.preferences.icon_size=value,1=>state.preferences.filename_size=value,2=>state.preferences.window_opacity=value,3=>state.preferences.sidebar_opacity=value,_=>{state.preferences.corner_radius=value;super::rounding::apply(value,cx);}}
+            match index {
+                0 => state.preferences.icon_size = value,
+                1 => state.preferences.filename_size = value,
+                2 => {
+                    state.preferences.window_opacity = value;
+                    super::context_menu_appearance::sync(&state.preferences, cx);
+                    cx.refresh_windows();
+                }
+                3 => state.preferences.sidebar_opacity = value,
+                _ => {
+                    state.preferences.corner_radius = value;
+                    super::rounding::apply(value, cx);
+                }
+            }
             if save {state.settings_error=state.preferences.save().err();}
             cx.notify();
         }).detach();

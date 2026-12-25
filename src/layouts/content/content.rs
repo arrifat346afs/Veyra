@@ -63,7 +63,7 @@ pub fn content(
             .rounded(cx.theme().radius).text_color(palette.foreground)
             .on_drag(
                 crate::components::folder_drag::FolderDrag { paths: drag_paths },
-                |drag, _, _, cx| { cx.stop_propagation(); cx.new(|_| drag.clone()) },
+                crate::components::folder_drag::FolderDrag::preview,
             )
             .external_drag_payload(|drag: &crate::components::folder_drag::FolderDrag, _, _| {
                 Some(ExternalDragPayload::Files(FileDragPaths::new(drag.paths.iter().map(|path| (path.clone(), path.is_dir())))))
@@ -111,11 +111,13 @@ pub fn content(
         } else {
             div().flex_1().min_h(px(0.)).w_full().flex().flex_col()
                 .when(list_view, |layout| layout.child(super::metadata_columns::header(cx.entity().downgrade(), &preferences.metadata_columns, cx)))
-                .child(div().id("file-scroll").flex_1().min_h(px(0.)).w_full()
-                .overflow_y_scroll().track_scroll(&selection.scroll)
-                .vertical_scrollbar(&selection.scroll).child(
-                div().w_full().flex().flex_wrap().content_start().gap(px(spacing)).p(px(18.0)).children(entry_tiles)
-            ).h_full().into_any_element()).into_any_element()
+                // Keep the scrollbar outside the scrolled content so its drag origin stays fixed.
+                .child(div().relative().flex_1().min_h(px(0.)).w_full()
+                    .child(div().id("file-scroll").size_full()
+                        .overflow_y_scroll().track_scroll(&selection.scroll)
+                        .child(div().w_full().flex().flex_wrap().content_start().gap(px(spacing)).p(px(18.0)).children(entry_tiles)))
+                    .vertical_scrollbar(&selection.scroll))
+                .into_any_element()
         }).into_any_element();
     crate::selection::area(body,selection,picker,side,cx)
 }
@@ -164,9 +166,10 @@ fn columns_content(
             let row = div().id(format!("column-entry-{}",entry.display())).w_full().min_w(px(0.))
                 .h_auto().px(px(10.)).py(px(6.)).rounded(cx.theme().radius)
                 .flex().items_center().gap(px(9.))
-                .on_drag(crate::components::folder_drag::FolderDrag {paths:drag_paths}, |drag,_,_,cx| {
-                    cx.stop_propagation();cx.new(|_| drag.clone())
-                })
+                .on_drag(
+                    crate::components::folder_drag::FolderDrag { paths: drag_paths },
+                    crate::components::folder_drag::FolderDrag::preview,
+                )
                 .external_drag_payload(|drag: &crate::components::folder_drag::FolderDrag, _, _| {
                     Some(ExternalDragPayload::Files(FileDragPaths::new(drag.paths.iter().map(|path| (path.clone(), path.is_dir())))))
                 })

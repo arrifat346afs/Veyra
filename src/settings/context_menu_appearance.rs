@@ -9,26 +9,23 @@ use gpui_kit::component::{
 };
 use gpui_kit::*;
 
-const LABELS: [&str; 5] = [
+const LABELS: [&str; 4] = [
     "Blur size",
     "Blur passes",
     "Blur vibrancy",
     "Blur noise",
-    "Background opacity",
 ];
-const DESCRIPTIONS: [&str; 5] = [
+const DESCRIPTIONS: [&str; 4] = [
     "Sampling distance for blurred menus, dialogs, and popup panels.",
     "Downsample and upsample iterations; more passes diffuse popup backdrops further.",
     "Boost blurred popup colors while protecting darker shades.",
     "Add subtle, stable grain to blurred popup surfaces.",
-    "Set menu and dialog surface opacity independently of backdrop blur.",
 ];
-const SPECS: [(f32, f32, f32); 5] = [
+const SPECS: [(f32, f32, f32); 4] = [
     (1.0, 20.0, 1.0),
     (1.0, 8.0, 1.0),
     (0.0, 1.0, 0.01),
     (0.0, 0.15, 0.005),
-    (0.0, 1.0, 0.01),
 ];
 
 pub(crate) fn appearance(
@@ -42,7 +39,7 @@ pub(crate) fn appearance(
             vibrancy: preferences.context_menu_blur_vibrancy,
             noise: preferences.context_menu_blur_noise,
         },
-        background_opacity: preferences.context_menu_background_opacity,
+        background_opacity: preferences.window_alpha(),
     }
 }
 
@@ -59,7 +56,6 @@ pub(crate) fn create(
         preferences.context_menu_blur_passes as f32,
         preferences.context_menu_blur_vibrancy,
         preferences.context_menu_blur_noise,
-        preferences.context_menu_background_opacity,
     ];
     SPECS
         .into_iter()
@@ -83,8 +79,7 @@ pub(crate) fn create(
                     0 => state.preferences.context_menu_blur_size = value,
                     1 => state.preferences.context_menu_blur_passes = value.round() as u32,
                     2 => state.preferences.context_menu_blur_vibrancy = value,
-                    3 => state.preferences.context_menu_blur_noise = value,
-                    _ => state.preferences.context_menu_background_opacity = value,
+                    _ => state.preferences.context_menu_blur_noise = value,
                 }
                 sync(&state.preferences, cx);
                 if save {
@@ -117,7 +112,7 @@ pub(crate) fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyEleme
             let value = match index {
                 0 => format!("{value:.0} px"),
                 1 => format!("{value:.0}"),
-                2 | 4 => format!("{value:.2}"),
+                2 => format!("{value:.2}"),
                 _ => format!("{value:.3}"),
             };
             div()
@@ -143,7 +138,7 @@ pub(crate) fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyEleme
                 .child(super::material_slider::view_disabled(
                     slider,
                     LABELS[index],
-                    !enabled && index < 4,
+                    !enabled,
                     cx,
                 ))
         })
@@ -157,7 +152,7 @@ pub(crate) fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyEleme
         section = section.child(div().flex().flex_col().gap(px(5.))
             .child(div().text_size(px(18.)).font_weight(FontWeight::SEMIBOLD).child("Context Menu Appearance"))
                 .child(div().text_size(px(12.)).text_color(palette.muted_foreground)
-                    .child("Customize backdrop blur and transparency for context menus, dropdown menus, dialogs, and popup panels.")));
+                    .child("Customize popup backdrop blur. Menu and dialog transparency follows Window opacity.")));
     }
     section
         .child(
@@ -201,7 +196,6 @@ pub(crate) fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyEleme
                     state.preferences.context_menu_blur_passes = 4;
                     state.preferences.context_menu_blur_vibrancy = 0.12;
                     state.preferences.context_menu_blur_noise = 0.035;
-                    state.preferences.context_menu_background_opacity = 0.65;
                     state.menu_appearance_sliders = create(&state.preferences, cx);
                     sync(&state.preferences, cx);
                     state.settings_error = state.preferences.save().err();

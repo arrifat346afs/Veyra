@@ -2,7 +2,16 @@
 use super::{RELEASES, Release};
 use std::{fs, path::PathBuf, process::Command};
 
-pub fn download(release: &Release) -> Result<PathBuf, String> {
+#[derive(Clone, Copy)]
+pub enum DownloadProgress {
+    Transferring(Option<u8>),
+    Verifying,
+}
+
+pub fn download(
+    release: &Release,
+    mut progress: impl FnMut(DownloadProgress),
+) -> Result<PathBuf, String> {
     let cache = std::env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))
@@ -16,46 +25,29 @@ pub fn download(release: &Release) -> Result<PathBuf, String> {
     let package = directory.path().join(&release.package);
     let checksum = directory.path().join("checksums");
     let base = format!("{RELEASES}/v{}", release.version);
-    for (url, target, limit) in [
-        (format!("{base}/{}", release.package), &package, "536870912"),
-        (
-            format!(
-                "{base}/veyra-arch-{}.pkg.tar.zst.sha256",
-                std::env::consts::ARCH
-            ),
-            &checksum,
-            "1048576",
-        ),
-    ] {
-        let output = Command::new("curl")
-            .args([
-                "--fail",
-                "--location",
-                "--silent",
-                "--show-error",
-                "--proto",
-                "=https",
-                "--proto-redir",
-                "=https",
-                "--connect-timeout",
-                "15",
-                "--max-time",
-                "600",
-                "--max-filesize",
-                limit,
-                "--output",
-            ])
-            .arg(target)
-            .arg(url)
-            .output()
-            .map_err(|error| error.to_string())?;
-        if !output.status.success() {
-            return Err(format!(
-                "Download failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ));
-        }
-    }
+    let mut previous = 0;
+    super::transfer::fetch(
+        &format!("{base}/{}", release.package),
+        &package,
+        512 * 1024 * 1024,
+        |bytes| {
+            if let Some(total) = release.package_size {
+                // Only a successful curl exit finishes the transfer.
+                let percent = (bytes * 100 / total).min(99) as u8;
+                if percent != previous {
+                    previous = percent;
+                    progress(DownloadProgress::Transferring(Some(percent)));
+                }
+            }
+        },
+    )?;
+    progress(DownloadProgress::Verifying);
+    super::transfer::fetch(
+        &format!("{base}/veyra-arch-{}.pkg.tar.zst.sha256", std::env::consts::ARCH),
+        &checksum,
+        1024 * 1024,
+        |_| {},
+    )?;
     let manifest = fs::read_to_string(checksum).map_err(|error| error.to_string())?;
     verify_checksum(&package, &manifest, &release.package)?;
     // Inspect package identity before installation can be authorized.

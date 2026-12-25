@@ -17,6 +17,7 @@ fn clear(state: &mut MainWindow, cx: &mut Context<MainWindow>) {
             state.thumbnail_cache.busy = false;
             state.thumbnail_cache.message = Some(match result {
                 Ok(()) => {
+                    crate::thumbnails::forget_recent(cx);
                     state.thumbnail_generation = state.thumbnail_generation.wrapping_add(1);
                     "Thumbnail cache cleared.".into()
                 }

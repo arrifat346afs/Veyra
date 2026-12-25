@@ -6,6 +6,7 @@ use std::process::Command;
 pub struct Release {
     pub version: String,
     pub package: String,
+    pub package_size: Option<u64>,
 }
 
 pub enum Check {
@@ -17,6 +18,7 @@ pub enum Check {
 #[derive(Deserialize)]
 struct Asset {
     name: String,
+    size: Option<u64>,
 }
 #[derive(Deserialize)]
 struct Latest {
@@ -53,19 +55,19 @@ fn select(json: &[u8], current: &str) -> Result<Option<Release>, String> {
     let suffix = format!("-{}.pkg.tar.zst", std::env::consts::ARCH);
     let package = latest
         .assets
-        .iter()
+        .into_iter()
         .filter_map(|asset| {
             let revision = asset.name.strip_prefix(&prefix)?.strip_suffix(&suffix)?;
             if revision.is_empty() || !revision.bytes().all(|byte| byte.is_ascii_digit()) {
                 return None;
             }
-            Some((revision.parse::<u64>().ok()?, asset.name.clone()))
+            Some((revision.parse::<u64>().ok()?, asset))
         })
-        .max_by_key(|(revision, _)| *revision)
-        .map(|(_, name)| name);
-    Ok(package.map(|package| Release {
+        .max_by_key(|(revision, _)| *revision);
+    Ok(package.map(|(_, asset)| Release {
         version: tag.to_owned(),
-        package,
+        package: asset.name,
+        package_size: asset.size.filter(|size| *size > 0),
     }))
 }
 
@@ -131,9 +133,10 @@ mod tests {
     use super::*;
     #[test]
     fn selects_newer_arch_package_and_excludes_debug_or_unsafe_assets() {
-        let json = br#"{"tag_name":"v0.1.12","draft":false,"prerelease":false,"assets":[{"name":"veyra-debug-0.1.12-1-x86_64.pkg.tar.zst"},{"name":"veyra-0.1.12-1-x86_64.pkg.tar.zst"},{"name":"veyra-0.1.12-../../bad-x86_64.pkg.tar.zst"}]}"#;
+        let json = br#"{"tag_name":"v0.1.12","draft":false,"prerelease":false,"assets":[{"name":"veyra-debug-0.1.12-1-x86_64.pkg.tar.zst","size":9999},{"name":"veyra-0.1.12-1-x86_64.pkg.tar.zst","size":1234},{"name":"veyra-0.1.12-../../bad-x86_64.pkg.tar.zst"}]}"#;
         let result = select(json, "0.1.11").unwrap().unwrap();
         assert_eq!(result.package, "veyra-0.1.12-1-x86_64.pkg.tar.zst");
+        assert_eq!(result.package_size, Some(1234));
         assert!(select(json, "0.1.12").unwrap().is_none());
         assert!(select(json, "0.2.0").unwrap().is_none());
         assert!(version("0.1.12/evil").is_none());

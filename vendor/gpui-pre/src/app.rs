@@ -3134,6 +3134,14 @@ impl App {
         self.loading_assets.contains_key(&asset_id)
     }
 
+    /// Returns a completed cached result without starting or subscribing to a load.
+    pub fn cached_asset<A: Asset>(&self, source: &A::Source) -> Option<A::Output> {
+        self.loading_assets
+            .get(&(TypeId::of::<A>(), hash(source)))?
+            .downcast_ref::<CachedLoad<A::Output>>()?
+            .get()
+    }
+
     /// Starts loading an uncached asset and returns its result once available.
     ///
     /// Pending loads and completed results are cached until [`Self::remove_asset`].

@@ -18,8 +18,7 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
         )
     });
     div().id("tab-strip").w_full().h(px(42.)).flex_shrink_0().flex().items_center()
-        .border_b_1().border_color(cx.theme().border.opacity(0.55))
-        .child(TabBar::new("file-tabs").underline().w_full().h_full()
+        .child(TabBar::new("file-tabs").underline().show_baseline(false).w_full().h_full()
             .selected_index(state.tabs.active_index()).max_width(px(180.))
             .children(tabs)
             .on_click(move |index, window, cx| {

@@ -1,5 +1,5 @@
 //! One update check loop per application, with a non-modal download offer.
-use crate::services::updates::{self, Release};
+use crate::services::updates::{self, DownloadProgress, Release};
 use gpui_kit::*;
 use std::{path::PathBuf, time::Duration};
 
@@ -8,6 +8,7 @@ pub(super) struct State {
     pub(super) release: Option<Release>,
     pub(super) package: Option<PathBuf>,
     pub(super) busy: bool,
+    pub(super) download_progress: Option<DownloadProgress>,
     pub(super) installing: bool,
     pub(super) installed: bool,
     pub(super) error: Option<String>,
@@ -96,16 +97,31 @@ pub(super) fn download(cx: &mut App) {
         return;
     };
     state.busy = true;
+    state.download_progress = Some(DownloadProgress::Transferring(release.package_size.map(|_| 0)));
     state.error = None;
     cx.refresh_windows();
     let executor = cx.background_executor().clone();
+    let (send, receive) = async_channel::unbounded();
     cx.spawn(async move |cx| {
-        let result = executor
-            .spawn(async move { updates::download(&release) })
-            .await;
+        let download = executor.spawn(async move {
+            updates::download(&release, |progress| {
+                let _ = send.try_send(progress);
+            })
+        });
+        while let Ok(mut progress) = receive.recv().await {
+            while let Ok(next) = receive.try_recv() {
+                progress = next;
+            }
+            cx.update(|cx| {
+                cx.global_mut::<State>().download_progress = Some(progress);
+                cx.refresh_windows();
+            });
+        }
+        let result = download.await;
         cx.update(|cx| {
             let state = cx.global_mut::<State>();
             state.busy = false;
+            state.download_progress = None;
             match result {
                 Ok(path) => state.package = Some(path),
                 Err(error) => state.error = Some(error),
@@ -194,6 +210,7 @@ mod tests {
         let release = Release {
             version: "0.1.12".into(),
             package: "veyra.pkg.tar.zst".into(),
+            package_size: Some(1024),
         };
         let mut state = State::default();
         state.checked(Ok(updates::Check::Available(release.clone())), false);
