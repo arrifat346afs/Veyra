@@ -15,6 +15,7 @@ use gpui_kit::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::component::{ActiveTheme as _, Theme, ThemeRegistry};
 
+use crate::external_open::{WindowAction, WindowRequest};
 use crate::layouts::{content, sidebar, topbar};
 use gpui_kit::component::input::{InputState, InputEvent};
 
@@ -23,6 +24,11 @@ pub(crate) struct FileOperationProgress {
     pub completed: usize,
     pub total: usize,
     pub current: PathBuf,
+}
+
+struct RevealScroll {
+    path: PathBuf,
+    last_layout: Option<(Size<Pixels>, Point<Pixels>)>,
 }
 
 pub struct MainWindow {
@@ -36,6 +42,7 @@ pub struct MainWindow {
     pub(crate) thumbnail_generation: u64,
     animate_directory: bool,
     pub(crate) selection: crate::selection::Selection,
+    pending_reveal: Option<RevealScroll>,
     pub(crate) settings_sliders: Vec<Entity<gpui_kit::component::slider::SliderState>>,
     pub(crate) menu_appearance_sliders: Vec<Entity<gpui_kit::component::slider::SliderState>>,
     pub(crate) preferences: crate::settings::preferences::Preferences,
@@ -90,14 +97,23 @@ pub struct MainWindow {
 
 impl MainWindow {
     pub fn open(picker_request: Option<crate::picker::Request>, cx: &mut App) {
-        Self::open_with_location(picker_request, None, cx);
+        Self::open_with_location(picker_request, None, WindowAction::Browse, cx);
     }
 
     pub fn open_at(path: PathBuf, cx: &mut App) {
-        Self::open_with_location(None, Some(path), cx);
+        Self::open_with_location(None, Some(path), WindowAction::Browse, cx);
     }
 
-    fn open_with_location(picker_request: Option<crate::picker::Request>, start: Option<PathBuf>, cx: &mut App) {
+    pub(crate) fn open_external(request: WindowRequest, cx: &mut App) {
+        Self::open_with_location(None, Some(request.directory), request.action, cx);
+    }
+
+    fn open_with_location(
+        picker_request: Option<crate::picker::Request>,
+        start: Option<PathBuf>,
+        action: WindowAction,
+        cx: &mut App,
+    ) {
         let restore_split = picker_request.is_none() && start.is_none();
         cx.open_window(WindowOptions { app_id: Some("veyra".into()), window_background: WindowBackgroundAppearance::Transparent, ..WindowOptions::default() }, move |window, cx| {
             window.set_window_title(picker_request.as_ref().map(|r| r.title.as_str()).filter(|s| !s.is_empty()).unwrap_or("Veyra"));
@@ -124,6 +140,25 @@ impl MainWindow {
             let (current_dir, split_view) = match restored_split { Some((path, split)) => (path, Some(split)), None => (current_dir, None) };
             tabs.update_location(current_dir.clone());
             let (entries, error) = read_directory(&current_dir);
+            let mut selection = crate::selection::Selection::default();
+            let mut show_hidden = preferences.show_hidden;
+            let mut pending_reveal = None;
+            let properties = match action {
+                WindowAction::Browse => None,
+                WindowAction::Properties(path) => Some(path),
+                WindowAction::Reveal(items) => {
+                    let mut present = items.into_iter().filter(|path| entries.contains(path));
+                    if let Some(first) = present.next() {
+                        selection.select_path(&first);
+                        selection.selected.extend(present);
+                        show_hidden |= selection.selected.iter().any(|path| {
+                            path.file_name().is_some_and(|name| name.as_encoded_bytes().starts_with(b"."))
+                        });
+                        pending_reveal = Some(RevealScroll { path: first, last_layout: None });
+                    }
+                    None
+                }
+            };
             let view = cx.new(|cx| {
                 let focus = cx.focus_handle();
                 focus.focus(window, cx);
@@ -220,9 +255,12 @@ impl MainWindow {
                 let menu_appearance_sliders = crate::settings::context_menu_appearance::create(&preferences,cx);
                 let theme_watch = crate::settings::theme_watch::start(cx);
                 let directory_watch = super::directory_watch::start(cx);
-                Self { split_view, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), thumbnail_cache:Default::default(), google_drive:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, connect_dialog:None, place_busy:false, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, animate_directory: true, selection: Default::default(), settings_sliders, menu_appearance_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
-                    focus, current_dir: current_dir.clone(), entries, error, search, search_results:vec![], search_request:0, back_history: vec![], forward_history: vec![], tabs, list_view: preferences.list_view, column_view: preferences.column_view, column_paths: vec![current_dir], expanded_folders: HashMap::new(), view_menu_open:false, reverse_sort: preferences.reverse_sort, show_sidebar: preferences.show_sidebar, show_hidden: preferences.show_hidden, custom_theme_path, preferences }
+                Self { split_view, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), thumbnail_cache:Default::default(), google_drive:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, connect_dialog:None, place_busy:false, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, animate_directory: true, selection, pending_reveal, settings_sliders, menu_appearance_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
+                    focus, current_dir: current_dir.clone(), entries, error, search, search_results:vec![], search_request:0, back_history: vec![], forward_history: vec![], tabs, list_view: preferences.list_view, column_view: preferences.column_view, column_paths: vec![current_dir], expanded_folders: HashMap::new(), view_menu_open:false, reverse_sort: preferences.reverse_sort, show_sidebar: preferences.show_sidebar, show_hidden, custom_theme_path, preferences }
             });
+            if let Some(path) = properties {
+                view.update(cx, |state, cx| crate::properties::open(path, state, window, cx));
+            }
             if view.read(cx).picker.is_none() {
                 view.update(cx, |state, cx| crate::settings::file_picker::run(state, crate::services::portal_setup::Action::Refresh, cx));
             }
@@ -450,6 +488,34 @@ impl Render for MainWindow {
             self.selection.anchor = None;
         }
         self.selection.visible = selection_visible;
+        if let Some(mut reveal) = self.pending_reveal.take()
+            && self.selection.cursor.as_ref() == Some(&reveal.path)
+            && self.selection.selected.contains(&reveal.path)
+            && reveal.last_layout.is_none_or(|(_, offset)| offset == self.selection.scroll.offset())
+        {
+            let viewport = window.viewport_size();
+            if reveal.last_layout.is_some_and(|(size, _)| size == viewport) {
+                self.pending_reveal = Some(reveal);
+            } else {
+                // Prepaint measures nested tiles and rows. Creating a tiled
+                // window can produce more than one compositor resize, so
+                // adjust on a new layout until the user scrolls or moves away.
+                cx.on_next_frame(window, move |state, window, cx| {
+                    if state.selection.cursor.as_ref() != Some(&reveal.path)
+                        || !state.selection.selected.contains(&reveal.path)
+                    {
+                        return;
+                    }
+                    if window.viewport_size() == viewport
+                        && state.selection.scroll_path_into_view(&reveal.path)
+                    {
+                        cx.notify();
+                    }
+                    reveal.last_layout = Some((viewport, state.selection.scroll.offset()));
+                    state.pending_reveal = Some(reveal);
+                });
+            }
+        }
         let main_content = content::content(
             &self.current_dir,
             &visible,

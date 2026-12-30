@@ -138,7 +138,8 @@ fn columns_content(
 ) -> AnyElement {
     let palette = cx.theme().clone();
     let columns = paths.iter().enumerate().map(|(column_index, directory)| {
-        let mut items = if column_index + 1 == paths.len() {
+        let is_current = column_index + 1 == paths.len();
+        let mut items = if is_current {
             current_entries.to_vec()
         } else {
             fs::read_dir(directory).into_iter().flatten().filter_map(Result::ok).map(|item| item.path()).collect()
@@ -211,6 +212,7 @@ fn columns_content(
         });
         div().id(format!("column-{column_index}")).flex_1().min_w(px(220.)).max_w(px(420.))
             .h_full().overflow_y_scroll().px(px(6.)).py(px(6.))
+            .when(is_current, |column| column.track_scroll(&selection.scroll))
             .border_r_1().border_color(palette.border.opacity(0.55))
             .flex().flex_col().gap(px(2.)).children(rows)
     });

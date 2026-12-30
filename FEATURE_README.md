@@ -35,6 +35,8 @@ Pacman installations check GitHub for a newer stable Veyra release at startup an
 | Editable path bar | ✅ | Double-click the path; type a path and use folder suggestions. |
 | Multiple tabs | ✅ | Ctrl+T opens a tab. With multiple tabs, the strip above the path bar underlines only the active tab, without a full-width divider. Close any tab or add one from the far right; the sidebar stays in place. Tap Ctrl+Tab to switch once, or hold it to cycle at the system keyboard repeat rate. Ctrl+W closes the active tab. Open tabs and the active tab return on normal launch. Folder scroll position is remembered while browsing. |
 | Multiple windows | ✅ | The three-dot menu or Ctrl+N opens an independent file-browser window at the current folder. Folder context menus open the selected folder in a new window; settings and picker windows remain available. |
+| Open folders from other apps | ✅ | Set Veyra as the `inode/directory` handler to open local folders from desktop apps, or run `veyra [DIRECTORY ...]`. Explicit folders open in independent windows without restoring tabs or split panes. |
+| Show in folder from other apps | ✅ | The opt-in FileManager1 service opens local folders, reveals and selects files (including hidden files) in grid, list, or column view, and handles Properties requests. It is separate from the FileChooser portal. |
 | File picker selection | ✅ | Picker windows use the shared sidebar, highlight the nearest parent place for nested folders, give grid filenames room to wrap, offer a file-type dropdown, and accept double-clicked files in column view. Right-clicking a file or empty space opens picker actions, including New folder, Show hidden files, and Reload. A plain click narrows a multi-selection. Switching to a single-extension save filter updates matching file names. |
 | Application menu | ✅ | The three-dot toolbar menu lists window and tab actions, open tabs, sorting choices and direction, split view controls, undo and redo, Preferences, keyboard shortcuts, Help, and About. |
 | Restore last location | ✅ | Reopens the last visited folder, or the last active split view with its left and right folders, when starting the application normally. |
@@ -44,6 +46,14 @@ Pacman installations check GitHub for a newer stable Veyra release at startup an
 | Starred files | ✅ | Toggle Starred from an item’s context menu; the sidebar view persists starred files and folders across launches. |
 | Hidden files | ✅ | Toggle dotfiles with Ctrl+H or the context menu; preference is stored. |
 | Context menus | ✅ | Actions follow the target: archive extraction appears for a supported archive, new tab/window actions for a single folder and sidebar locations, and batch actions for multiple selected items. File and folder menus include Copy for file transfer and Copy Path for copying the filesystem path as text. Empty-space and Trash menus provide directory-level actions. |
+
+### Choose Veyra for desktop folder actions
+
+Install the updated Veyra binary and desktop entry. Refresh or remove any outdated user `veyra.desktop` override in `${XDG_DATA_HOME:-$HOME/.local/share}/applications`. Back up your user MIME associations before running `gio mime inode/directory veyra.desktop`. Check both `gio mime inode/directory` and `xdg-mime query default inode/directory`; neither default is set by the installer.
+
+For browser **Show in folder** and other FileManager1 actions, opt in separately. Check `${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/` and, if set, `$XDG_RUNTIME_DIR/dbus-1/services/` for any service declaring `Name=org.freedesktop.FileManager1`. Leave another provider's user or runtime override intact. Otherwise, save [the activation template](integration/org.freedesktop.FileManager1.service.in) as `org.freedesktop.FileManager1.service` in the user service directory, replacing `@BINARY@` with the quoted absolute path to the installed binary (for example, `"/usr/bin/veyra"` or the expanded path to `~/.local/bin/veyra`, not an AppImage mount path). Do not change the system provider. If the old provider still owns the name or the bus still activates it, sign out and back in.
+
+To undo, restore your MIME associations and remove only the Veyra user service file. Sign out and back in if Veyra still owns the live name. Apps that name a particular file manager and websites barred from opening local paths are unaffected.
 
 ## 3. Sidebar and bookmarks
 

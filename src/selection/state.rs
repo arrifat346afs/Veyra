@@ -27,6 +27,28 @@ impl Selection {
         self.anchor = Some(path.to_path_buf());
     }
 
+    pub(crate) fn scroll_path_into_view(&self, path: &Path) -> bool {
+        let Some(item) = self.geometry.borrow().items.get(path).copied() else {
+            return false;
+        };
+        let viewport = self.scroll.bounds();
+        let delta = if item.size.height > viewport.size.height || item.top() < viewport.top() {
+            viewport.top() - item.top()
+        } else if item.bottom() > viewport.bottom() {
+            viewport.bottom() - item.bottom()
+        } else {
+            return false;
+        };
+
+        let offset = self.scroll.offset();
+        let y = (offset.y + delta).clamp(-self.scroll.max_offset().y, px(0.));
+        if y == offset.y {
+            return false;
+        }
+        self.scroll.set_offset(point(offset.x, y));
+        true
+    }
+
     pub fn select_range(&mut self, anchor: &Path, target: &Path) {
         self.selected.clear();
         let (Some(start), Some(end)) = (

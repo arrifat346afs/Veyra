@@ -2,7 +2,8 @@
 Type=Application
 Name=Veyra
 Comment=A file manager for Linux
-Exec=veyra
+Exec=veyra %F
+MimeType=inode/directory;
 Icon=veyra
 Terminal=false
 Categories=Utility;FileManager;
