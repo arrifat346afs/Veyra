@@ -203,7 +203,7 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Custom context-menu actions | ✅ | Executable user scripts in `~/.local/share/nautilus/scripts` appear in a Scripts submenu and receive selected paths as arguments plus Nautilus-compatible environment variables. |
 | Open in Terminal integration | ✅ | Context menu launches an available external terminal in the selected local folder, including Kitty, GNOME Terminal, and Konsole when the XDG launchers are unavailable. |
 | Third-party Git integrations | ❌ | No Git status/actions integration. |
-| Application integrations | 🟡 | Opens files with system applications; Open with can optionally save the chosen app as the default handler for a single file's type. Includes an XDG Desktop Portal file chooser backend. Veyra repairs missing managed portal files and refreshes its managed binary on startup, with an Apply change prompt for the running portal; disabling and re-enabling restores the previous chooser preference. No general application extension system. |
+| Application integrations | 🟡 | Opens files with system applications; Open with can optionally save the chosen app as the default handler for a single file's type. Veyra refreshes its XDG Desktop Portal picker on startup. New dialogs use the updated executable without restarting the desktop portal or closing existing dialogs. Changing or repairing portal configuration can still require Apply change. Disabling Veyra restores the previous chooser preference. No general application extension system. |
 
 ## How this was assessed
 

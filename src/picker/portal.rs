@@ -10,7 +10,9 @@ use zbus::{
 
 type Options = HashMap<String, OwnedValue>;
 type Response = (u32, Options);
-struct FileChooser;
+struct FileChooser {
+    executable: PathBuf,
+}
 struct PendingRequest(async_channel::Sender<()>);
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.Request")]
@@ -34,6 +36,7 @@ impl FileChooser {
     ) -> (u32, Options) {
         let _ = (app_id, parent_window);
         choose(
+            &self.executable,
             connection,
             handle,
             parse_request(title, &options, false, false),
@@ -52,6 +55,7 @@ impl FileChooser {
     ) -> (u32, Options) {
         let _ = (app_id, parent_window);
         choose(
+            &self.executable,
             connection,
             handle,
             parse_request(title, &options, true, false),
@@ -70,6 +74,7 @@ impl FileChooser {
     ) -> (u32, Options) {
         let _ = (app_id, parent_window);
         choose(
+            &self.executable,
             connection,
             handle,
             parse_request(title, &options, false, true),
@@ -175,7 +180,12 @@ fn parse_request(title: String, options: &Options, save: bool, save_files: bool)
     request
 }
 
-async fn choose(connection: &Connection, handle: OwnedObjectPath, request: Request) -> Response {
+async fn choose(
+    executable: &std::path::Path,
+    connection: &Connection,
+    handle: OwnedObjectPath,
+    request: Request,
+) -> Response {
     let (cancel, cancelled) = async_channel::bounded(1);
     if let Err(error) = connection
         .object_server()
@@ -185,7 +195,7 @@ async fn choose(connection: &Connection, handle: OwnedObjectPath, request: Reque
         eprintln!("Cannot register picker request: {error}");
         return (2, Options::new());
     }
-    let result = futures_lite::future::race(async { run_picker(request).await }, async {
+    let result = futures_lite::future::race(run_picker(executable, request), async {
         let _ = cancelled.recv().await;
         Ok(None)
     })
@@ -219,9 +229,10 @@ async fn choose(connection: &Connection, handle: OwnedObjectPath, request: Reque
 }
 
 async fn run_picker(
+    executable: &std::path::Path,
     request: Request,
 ) -> Result<Option<Reply>, Box<dyn std::error::Error + Send + Sync>> {
-    let mut child = async_process::Command::new(std::env::current_exe()?)
+    let mut child = async_process::Command::new(executable)
         .arg("--picker-json")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -244,10 +255,14 @@ async fn run_picker(
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    // After an atomic update Linux reports the running executable as "… (deleted)".
+    let chooser = FileChooser {
+        executable: std::env::current_exe()?,
+    };
     futures_lite::future::block_on(async {
         let connection = zbus::connection::Builder::session()?
             .name("org.freedesktop.impl.portal.desktop.veyra")?
-            .serve_at("/org/freedesktop/portal/desktop", FileChooser)?
+            .serve_at("/org/freedesktop/portal/desktop", chooser)?
             .build()
             .await?;
         connection.closed().await;

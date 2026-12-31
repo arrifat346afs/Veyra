@@ -1,11 +1,12 @@
 //! Per-user file picker registration and reversible desktop portal configuration.
+mod binary;
 mod config;
 use config::KEY;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     fs,
-    io::{Read, Write},
+    io::Write,
     os::unix::{ffi::OsStringExt, fs::PermissionsExt},
     path::{Path, PathBuf},
     process::Command,
@@ -316,24 +317,7 @@ fn restore(snapshot: &Snapshot, config: bool) -> Result<bool, String> {
     Ok(true)
 }
 
-fn copy_binary(env: &Environment, target: &Path) -> Result<(), String> {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let parent = target.parent().ok_or("Missing installation folder")?;
-    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    let temporary = parent.join(format!(".veyra-install-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
-    let result = (|| -> std::io::Result<()> {
-        let mut source = fs::File::open(&env.executable)?;
-        let mut output = fs::OpenOptions::new().create_new(true).write(true).open(&temporary)?;
-        std::io::copy(&mut source, &mut output)?;
-        output.set_permissions(fs::Permissions::from_mode(0o755))?;
-        output.sync_all()?;
-        fs::rename(&temporary, target)
-    })();
-    if result.is_err() { let _ = fs::remove_file(&temporary); }
-    result.map_err(|e| e.to_string())
-}
-
+/// Only repaired portal configuration requires the desktop to reload its settings.
 fn refresh_installation(env: &Environment) -> Result<bool, String> {
     let Some(state) = read_installation(env)?.filter(|state| state.enabled) else { return Ok(false) };
     let mut changed = false;
@@ -343,31 +327,8 @@ fn refresh_installation(env: &Environment) -> Result<bool, String> {
             changed = true;
         }
     }
-    refuse_symlink(&state.binary)?;
-    let mut source = fs::File::open(&env.executable).map_err(|e| e.to_string())?;
-    let mut installed = match fs::File::open(&state.binary) {
-        Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            copy_binary(env, &state.binary)?;
-            return Ok(true);
-        }
-        Err(error) => return Err(error.to_string()),
-    };
-    if source.metadata().map_err(|e| e.to_string())?.len() != installed.metadata().map_err(|e| e.to_string())?.len() {
-        copy_binary(env, &state.binary)?;
-        return Ok(true);
-    }
-    let mut left = [0; 8192];
-    let mut right = [0; 8192];
-    loop {
-        let source_len = source.read(&mut left).map_err(|e| e.to_string())?;
-        installed.read_exact(&mut right[..source_len]).map_err(|e| e.to_string())?;
-        if left[..source_len] != right[..source_len] {
-            copy_binary(env, &state.binary)?;
-            return Ok(true);
-        }
-        if source_len == 0 { return Ok(changed); }
-    }
+    binary::refresh(&env.executable, &state.binary).map_err(|e| e.to_string())?;
+    Ok(changed)
 }
 
 fn install(env: &Environment) -> Result<(), String> {
@@ -436,7 +397,7 @@ fn install(env: &Environment) -> Result<(), String> {
     // Save recovery information before changing any desktop configuration.
     save_installation(env, &state)?;
     let result = (|| {
-        copy_binary(env, &state.binary)?;
+        binary::install(&env.executable, &state.binary).map_err(|e| e.to_string())?;
         atomic_write(&state.portal.path, state.portal.installed.as_bytes(), 0o644)?;
         atomic_write(
             &state.service.path,

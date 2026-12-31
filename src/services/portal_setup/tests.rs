@@ -91,9 +91,14 @@ fn refresh_repairs_missing_configuration_and_updates_picker_binary() {
     assert_eq!(config::value(&fs::read_to_string(&config).unwrap(), KEY).unwrap(), "veyra;hyprland;gtk;");
     assert!(!refresh_installation(env).unwrap());
     fs::write(&env.executable, b"fixture executablE").unwrap();
-    assert!(refresh_installation(env).unwrap());
-    assert_eq!(fs::read(env.binary()).unwrap(), b"fixture executablE");
     assert!(!refresh_installation(env).unwrap());
+    assert_eq!(fs::read(env.binary()).unwrap(), b"fixture executablE");
+    fs::write(&env.executable, b"new version").unwrap();
+    assert!(!refresh_installation(env).unwrap());
+    assert_eq!(fs::read(env.binary()).unwrap(), b"new version");
+    fs::remove_file(env.binary()).unwrap();
+    assert!(!refresh_installation(env).unwrap());
+    assert_eq!(fs::read(env.binary()).unwrap(), b"new version");
     uninstall(env).unwrap();
     fs::write(&env.executable, b"another version").unwrap();
     assert!(!refresh_installation(env).unwrap());

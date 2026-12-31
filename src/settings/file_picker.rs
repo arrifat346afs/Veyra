@@ -78,12 +78,12 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
     } else if let Some(report) = report {
         if report.enabled {
             if report.restart_needed {
-                "Veyra selected · restart required".into()
+                "Veyra selected · portal service restart required".into()
             } else {
                 "Veyra is your file picker".into()
             }
         } else if report.restart_needed {
-            "Previous file picker restored · restart required".into()
+            "Previous file picker restored · portal service restart required".into()
         } else {
             format!("Current file picker: {}", report.current_backend)
         }
