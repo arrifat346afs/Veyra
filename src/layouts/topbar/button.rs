@@ -9,7 +9,7 @@ pub fn button(id: &'static str, icon: IconName, label: &'static str, foreground_
     let button_alpha = (alpha * 1.5).min(1.);
     div().id(id).h(px(38.)).px(px(12.)).flex().items_center().gap(px(8.))
         .rounded(cx.theme().radius).bg(palette.muted.opacity(button_alpha))
-        .border_1().border_color(palette.border.opacity(button_alpha * 0.35)).text_color(palette.foreground).cursor_pointer()
+        .border_1().border_color(palette.border.opacity(button_alpha * 0.35)).text_color(palette.primary).cursor_pointer()
         .hover(|s| s.bg(palette.list_hover.opacity((button_alpha + 0.10).min(1.))))
         .child(Icon::new(icon).size(px(16.))).child(label)
 }

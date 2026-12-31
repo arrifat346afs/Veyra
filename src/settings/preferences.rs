@@ -44,7 +44,7 @@ impl Default for Preferences {
         context_menu_blur_enabled:true, context_menu_blur_size:6., context_menu_blur_passes:4, context_menu_blur_vibrancy:0.12, context_menu_blur_noise:0.035, animation_preference:AnimationPreference::SystemDefault } }
 }
 fn default_metadata_columns() -> Vec<String> { vec!["size".into(), "modified".into()] }
-fn path() -> PathBuf {
+pub(crate) fn path() -> PathBuf {
     std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"))
         .join("veyra/settings.json")

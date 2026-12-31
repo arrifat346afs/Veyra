@@ -29,7 +29,7 @@ Pacman installations check GitHub for a newer stable Veyra release at startup an
 | Feature | Status | Notes |
 |---|---|---|
 | Back and forward navigation | ✅ | Folder history with toolbar and keyboard shortcuts. Mouse side buttons navigate Back (MB4) and Forward (MB5) across the main window, using separate history per tab; GPUI maps the native buttons on Wayland and X11. |
-| Compact navigation header | ✅ | A single toolbar spans the window above the sidebar and file pane, without a Places heading. Search expands immediately after the sidebar toggle and Back/Forward buttons, filling the available width without a gap at the sidebar boundary. |
+| Compact navigation header | ✅ | A single toolbar spans the window above the sidebar and file pane. Sidebar, navigation, search, view and main menu icons use the theme’s primary color. Search fills the available width after Back/Forward. |
 | Parent folder navigation | ✅ | Backspace shortcut. |
 | Breadcrumb navigation | ✅ | Clickable path segments. |
 | Editable path bar | ✅ | Double-click the path; type a path and use folder suggestions. |
@@ -41,7 +41,7 @@ Pacman installations check GitHub for a newer stable Veyra release at startup an
 | Application menu | ✅ | The three-dot toolbar menu lists window and tab actions, open tabs, sorting choices and direction, split view controls, undo and redo, Preferences, keyboard shortcuts, Help, and About. |
 | Restore last location | ✅ | Reopens the last visited folder, or the last active split view with its left and right folders, when starting the application normally. |
 | Live directory updates | ✅ | Applies file operation results to the visible entries without resetting selection or scroll; the watcher picks up external changes and newly added items. |
-| Keyboard shortcuts | ✅ | Navigation, selection, view, file operations, hidden files, and settings shortcuts are available. See the existing README. |
+| Keyboard shortcuts | ✅ | Choose **Keyboard Shortcuts…** from the three-dot menu. Search for an action, click its binding and press new keys. Escape cancels recording. Clear or restore one binding, or restore all defaults. Conflicting keys are flagged. Save applies changes across open windows and stores them in the XDG configuration directory under `veyra/shortcuts.json`. Shortcuts listed here are defaults. |
 | Recent files | ✅ | Sidebar view records up to 100 files opened directly or with an application and keeps the list across launches. Missing files are omitted. |
 | Starred files | ✅ | Toggle Starred from an item’s context menu; the sidebar view persists starred files and folders across launches. |
 | Hidden files | ✅ | Toggle dotfiles with Ctrl+H or the context menu; preference is stored. |

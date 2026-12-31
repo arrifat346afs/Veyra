@@ -89,7 +89,7 @@ fn attach_to(
             } else {
                 menu = selection_menu(menu, &paths, state.current_dir.clone(), owner.clone(), window, cx);
             }
-            return menu.separator().item(item("Properties", IconName::Info, Command::Properties, owner.clone()));
+            return menu.item(item("Properties", IconName::Info, Command::Properties, owner.clone()));
         }
 
         if in_trash {
@@ -126,7 +126,6 @@ fn attach_to(
             )
             .disabled(!paste_enabled),
         )
-        .separator()
         .item(item(
             "Select all",
             IconName::SquareDashed,
@@ -154,7 +153,6 @@ fn attach_to(
             Command::Terminal,
             owner.clone(),
         ))
-        .separator()
         .item(item("Properties", IconName::Info, Command::Properties, owner.clone()));
         super::scripts::append(menu, directory, Vec::new(), owner.clone(), window, cx)
     })
@@ -211,7 +209,7 @@ fn selection_menu(
             menu = menu.item(item("Reset custom folder icon", IconName::Folder, Command::ResetFolderIcon, owner.clone()));
         }
     }
-    menu = menu.separator()
+    menu = menu
         .item(item("Toggle Starred", IconName::Star, Command::ToggleStar, owner.clone()))
         .item(item("Cut", IconName::Scissors, Command::Cut, owner.clone()))
         .item(item("Copy", IconName::Copy, Command::Copy, owner.clone()))
@@ -222,7 +220,7 @@ fn selection_menu(
     } else {
         menu = menu.item(item("Batch rename…", IconName::Pencil, Command::BatchRename, owner.clone()));
     }
-    menu = menu.separator()
+    menu = menu
         .item(item("Move to trash", IconName::Trash, Command::Trash, owner.clone()))
         .item(item("Delete permanently…", IconName::Trash, Command::Delete, owner.clone()));
     super::scripts::append(menu, directory, paths.to_vec(), owner, window, cx)

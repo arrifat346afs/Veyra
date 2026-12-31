@@ -387,46 +387,6 @@ pub(crate) fn close_pane(
     cx.notify();
 }
 
-pub(crate) fn handle_key(
-    state: &mut MainWindow,
-    event: &KeyDownEvent,
-    window: &mut Window,
-    cx: &mut Context<MainWindow>,
-) -> bool {
-    if state.file_dialog.is_some()
-        || state.batch_rename.is_some()
-        || state.picker.is_some()
-        || state.properties_dialog.is_some()
-        || state.application_chooser.is_some()
-        || state.file_operation_busy
-    {
-        return false;
-    }
-    let key = event.keystroke.key.as_str();
-    let modifiers = event.keystroke.modifiers;
-    if key == "f3" && modifiers == Modifiers::default() {
-        if !event.is_held {
-            toggle(state, window, cx);
-        }
-    } else if key == "f3"
-        && modifiers
-            == (Modifiers {
-                control: true,
-                ..Default::default()
-            })
-        && state.split_view.is_some()
-    {
-        if !event.is_held {
-            let other = 1 - state.split_view.as_ref().unwrap().active_side;
-            activate(state, other, window, cx);
-        }
-    } else {
-        return false;
-    }
-    cx.stop_propagation();
-    true
-}
-
 pub(crate) fn pane_header(
     path: &PathBuf,
     side: usize,

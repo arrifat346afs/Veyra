@@ -22,6 +22,7 @@ fn launch(picker_mode: bool, open: impl FnOnce(&mut App) + 'static) {
         .with_assets(gpui_kit_assets::AllAssets)
         .run(move |cx| {
             init(cx);
+            crate::keyboard_shortcuts::init(cx);
             if !picker_mode { crate::updates::start(cx); }
             crate::context_menu::cut_indicator::start(cx);
             Theme::change(ThemeMode::Dark, None, cx);

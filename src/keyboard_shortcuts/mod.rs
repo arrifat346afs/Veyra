@@ -1,23 +1,44 @@
-//! Application keyboard shortcuts. Add new bindings and handlers here.
+//! Application-wide shortcut preferences. Modal dialogs keep their own keyboard controls.
+mod bindings;
+mod dispatch;
+mod dialogs;
+mod editor;
 mod navigation;
-mod hidden_files;
-mod settings;
 mod path_location;
-mod file_operations;
-mod search;
 
-use gpui_kit::*;
 use crate::windows::MainWindow;
+use bindings::Bindings;
+pub(crate) use bindings::Shortcut;
+pub(crate) use editor::open;
+use gpui_kit::*;
 
-/// Capture app shortcuts before child inputs handle their own bindings.
+struct Shortcuts {
+    bindings: Bindings,
+    editor: Option<AnyWindowHandle>,
+    load_error: Option<String>,
+}
+impl Global for Shortcuts {}
+
+pub(crate) fn init(cx: &mut App) {
+    let (bindings, load_error) = match Bindings::load() {
+        Ok(bindings) => (bindings, None),
+        Err(error) => (Bindings::default(), Some(format!("Could not load shortcuts: {error}"))),
+    };
+    cx.set_global(Shortcuts { bindings, editor: None, load_error });
+}
+
+impl Shortcut {
+    pub(crate) fn menu_item(self, cx: &App) -> (&'static str, SharedString) {
+        let entry = self.entry();
+        let hint = cx.global::<Shortcuts>().bindings.keys(entry).first().map_or_else(String::new, |key| key.label());
+        (entry.label, hint.into())
+    }
+}
+
+pub(crate) fn is_preview_key(key: &Keystroke, cx: &App) -> bool {
+    cx.global::<Shortcuts>().bindings.resolve(key) == Some(Shortcut::Preview)
+}
+
 pub fn attach(root: Div, focus: &FocusHandle, cx: &mut Context<MainWindow>) -> Stateful<Div> {
-    root.id("file-manager").track_focus(focus)
-        .capture_key_down(cx.listener(|state,event,window,cx| {
-            if crate::windows::split_view::handle_key(state,event,window,cx) {return;}
-            if crate::context_menu::application_chooser::handle_key(state,event,window,cx) {return;}
-            if crate::picker::handle_key(state,event,window,cx) {return;}
-            if file_operations::handle(state,event,window,cx) {return;}
-            if navigation::handle(state,event,window,cx) {return;}
-            if !settings::handle(state,event,window,cx) && !path_location::handle(state,event,window,cx) && !search::handle(state,event,window,cx) { hidden_files::handle(state,event,window,cx); }
-        }))
+    root.id("file-manager").track_focus(focus).capture_key_down(cx.listener(dispatch::handle))
 }

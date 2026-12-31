@@ -2,13 +2,14 @@
 use gpui_kit::*;
 use gpui_kit::component::{ActiveTheme as _, Icon, button::{Button, ButtonCustomVariant, ButtonVariants}, menu::{DropdownMenu, PopupMenuItem}};
 use gpui_kit_assets::IconName;
-use crate::windows::MainWindow;
+use crate::{keyboard_shortcuts::Shortcut, windows::MainWindow};
 
-fn row(label: &'static str, shortcut: &'static str) -> PopupMenuItem {
+fn row(action: Shortcut, cx: &App) -> PopupMenuItem {
+    let (label, shortcut) = action.menu_item(cx);
     PopupMenuItem::element(move |_, _| {
         div().h(px(34.)).w_full().pr(px(8.)).flex().items_center().justify_between().gap(px(24.))
             .child(label)
-            .child(div().text_size(px(11.)).child(shortcut))
+            .child(div().text_size(px(11.)).child(shortcut.clone()))
     })
 }
 
@@ -32,11 +33,11 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
     let picker_open = state.picker.is_some();
 
     Button::new("app-menu").custom(ButtonCustomVariant::new(cx)
-        .color(button_color).foreground(palette.foreground).hover(hover_color).active(hover_color))
+        .color(button_color).foreground(palette.primary).hover(hover_color).active(hover_color))
         .size(px(38.)).rounded(palette.radius)
         .bg(button_color)
         .border_1().border_color(palette.border.opacity(button_alpha * 0.35))
-        .text_color(palette.foreground)
+        .text_color(palette.primary)
         .child(Icon::new(IconName::EllipsisVertical).size(px(16.)))
         .accessibility_label("Main menu").tooltip("Main menu")
         .dropdown_menu(move |menu, window, cx| {
@@ -51,11 +52,11 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
             let other_pane_owner = owner.clone();
             let about_owner = owner.clone();
             menu.min_w(px(232.))
-                .item(row("New Window", "Ctrl+N").on_click({
+                .item(row(Shortcut::NewWindow, cx).on_click({
                     let current_dir = current_dir.clone();
                     move |_, _, cx| MainWindow::open_at(current_dir.clone(), cx)
                 }))
-                .item(row("New Tab", "Ctrl+T").on_click(move |_, window, cx| {
+                .item(row(Shortcut::NewTab, cx).on_click(move |_, window, cx| {
                     let _ = new_tab_owner.update(cx, |state, cx| state.new_tab(window, cx));
                 }))
                 .submenu("Show All Tabs", window, cx, move |mut menu, _, _| {
@@ -72,43 +73,32 @@ pub fn view(state: &MainWindow, cx: &mut Context<MainWindow>) -> AnyElement {
                 .submenu("Sort by", window, cx, move |menu, _, _| {
                     super::sorting::items(menu, sort_by, descending, folders_first, sort_owner.clone())
                 })
-                .item(row("Split View", "F3").checked(split_open).disabled(picker_open).on_click(move |_, window, cx| {
+                .item(row(Shortcut::Split, cx).checked(split_open).disabled(picker_open).on_click(move |_, window, cx| {
                     let _ = split_owner.update(cx, |state, cx| crate::windows::split_view::toggle(state, window, cx));
                 }))
-                .item(row("Focus Other View", "Ctrl+F3").disabled(!split_open).on_click(move |_, window, cx| {
+                .item(row(Shortcut::FocusOther, cx).disabled(!split_open).on_click(move |_, window, cx| {
                     let _ = other_pane_owner.update(cx, |state, cx| {
                         if let Some(split) = &state.split_view {
                             crate::windows::split_view::activate(state, 1 - split.active_side, window, cx);
                         }
                     });
                 }))
-                .separator()
-                .item(row("Undo", "Ctrl+Z").disabled(!can_undo).on_click(move |_, window, cx| {
+                .item(row(Shortcut::Undo, cx).disabled(!can_undo).on_click(move |_, window, cx| {
                     let _ = undo_owner.update(cx, |state, cx| crate::context_menu::actions::run(crate::context_menu::actions::Command::Undo, state, window, cx));
                 }))
-                .item(row("Redo", "Ctrl+Shift+Z").disabled(!can_redo).on_click(move |_, window, cx| {
+                .item(row(Shortcut::Redo, cx).disabled(!can_redo).on_click(move |_, window, cx| {
                     let _ = redo_owner.update(cx, |state, cx| crate::context_menu::actions::run(crate::context_menu::actions::Command::Redo, state, window, cx));
                 }))
-                .separator()
-                .item(row("Preferences", "Ctrl+,").on_click(move |_, _, cx| {
+                .item(row(Shortcut::Preferences, cx).on_click(move |_, _, cx| {
                     let _ = preferences_owner.update(cx, |state, cx| crate::settings::window::open(state, cx));
                 }))
-                .submenu("Keyboard Shortcuts", window, cx, |menu, _, _| {
-                    menu.min_w(px(232.))
-                        .item(row("New Window", "Ctrl+N").disabled(true))
-                        .item(row("New Tab", "Ctrl+T").disabled(true))
-                        .item(row("Switch Tabs", "Ctrl+Tab").disabled(true))
-                        .item(row("Close Tab", "Ctrl+W").disabled(true))
-                        .item(row("Search", "Ctrl+F").disabled(true))
-                        .item(row("Show Hidden Files", "Ctrl+H").disabled(true))
-                        .item(row("Quick Preview", "Space").disabled(true))
-                        .item(row("Split View", "F3").disabled(true))
-                        .item(row("Focus Other View", "Ctrl+F3").disabled(true))
-                })
-                .item(row("Help", "").on_click(|_, _, cx| {
+                .item(PopupMenuItem::new("Keyboard Shortcuts…").on_click(|_, _, cx| {
+                    crate::keyboard_shortcuts::open(cx);
+                }))
+                .item(PopupMenuItem::new("Help").on_click(|_, _, cx| {
                     cx.open_url("https://github.com/arrifat346afs/Veyra#readme");
                 }))
-                .item(row("About Veyra", "").on_click(move |_, window, cx| {
+                .item(PopupMenuItem::new("About Veyra").on_click(move |_, window, cx| {
                     let _ = about_owner.update(cx, |state, cx| {
                         state.settings_page = 4;
                         state.settings_search.update(cx, |input, cx| input.set_value("", window, cx));

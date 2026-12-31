@@ -344,16 +344,17 @@ impl Render for QuickPreview {
                 .overflow_hidden()
                 .text_color(palette.foreground)
                 .capture_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| {
+                    if event.keystroke.key == "escape" || crate::keyboard_shortcuts::is_preview_key(&event.keystroke, cx) {
+                        if !event.is_held {
+                            window.remove_window();
+                        }
+                        cx.stop_propagation();
+                        return;
+                    }
                     if event.keystroke.modifiers != Modifiers::default() {
                         return;
                     }
                     match event.keystroke.key.as_str() {
-                        "space" | "escape" => {
-                            if !event.is_held {
-                                window.remove_window();
-                            }
-                            cx.stop_propagation();
-                        }
                         "left" | "right" => {
                             view.step(
                                 if event.keystroke.key == "left" { -1 } else { 1 },

@@ -30,45 +30,10 @@ pub(super) fn handle(
         return false;
     }
     let key = event.keystroke.key.as_str();
-    let modifiers = event.keystroke.modifiers;
-    let control = Modifiers { control: true, ..Default::default() };
-    if modifiers == control && key == "tab" && state.tabs.len() > 1 {
-        let next = (state.tabs.active_index() + 1) % state.tabs.len();
-        state.switch_tab(next, window, cx);
-        cx.stop_propagation();
-        return true;
-    }
-    if modifiers == control && !event.is_held {
-        match key {
-            "t" => { state.new_tab(window, cx); cx.stop_propagation(); return true; }
-            "w" => { state.close_tab(window, cx); cx.stop_propagation(); return true; }
-            "n" => { crate::windows::MainWindow::open_at(state.current_dir.clone(), cx); cx.stop_propagation(); return true; }
-            _ => {}
-        }
-    }
-    if modifiers
-        == (Modifiers {
-            alt: true,
-            ..Default::default()
-        })
-        && matches!(key, "left" | "right")
-    {
-        if !event.is_held {
-            if key == "left" {
-                state.go_back(window, cx);
-            } else {
-                state.go_forward(window, cx);
-            }
-        }
-    } else if modifiers != Modifiers::default() {
+    if event.keystroke.modifiers != Modifiers::default() {
         return false;
-    } else if key == "backspace" {
-        if !event.is_held {
-            if let Some(parent) = state.current_dir.parent().map(|p| p.to_path_buf()) {
-                state.navigate_to(parent, window, cx);
-            }
-        }
-    } else if matches!(key, "left" | "right" | "up" | "down" | "home" | "end") {
+    }
+    if matches!(key, "left" | "right" | "up" | "down" | "home" | "end") {
         let selection = &mut state.selection;
         let current = selection
             .cursor
