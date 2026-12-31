@@ -2,12 +2,20 @@
 
 use std::{fs, path::Path};
 
-pub fn folder_size(path: &Path) -> Result<u64, String> {
+pub(super) struct FolderSummary {
+    pub items: usize,
+    pub bytes: u64,
+}
+
+pub(super) fn folder_summary(path: &Path) -> Result<FolderSummary, String> {
+    let mut items = 0;
     let mut pending = vec![path.to_path_buf()];
     let mut total = 0u64;
     while let Some(dir) = pending.pop() {
         let entries = fs::read_dir(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+        let top_level = dir == path;
         for entry in entries {
+            if top_level { items += 1; }
             let entry = entry.map_err(|error| format!("{}: {error}", dir.display()))?;
             let path = entry.path();
             let meta = fs::symlink_metadata(&path).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -15,7 +23,7 @@ pub fn folder_size(path: &Path) -> Result<u64, String> {
             else if meta.is_file() { total = total.saturating_add(meta.len()); }
         }
     }
-    Ok(total)
+    Ok(FolderSummary { items, bytes: total })
 }
 
 #[cfg(unix)]

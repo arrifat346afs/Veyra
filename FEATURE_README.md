@@ -110,8 +110,8 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 
 | Feature | Status | Notes |
 |---|---|---|
-| File properties | ✅ | Properties dialog shows common filesystem details and embedded title, description, keywords, camera, image, document and media metadata when available through ExifTool. |
-| File location | ✅ | Full path is displayed. |
+| File properties | ✅ | Properties opens with a preview, name, type, size and dates. Open with chooses the default application. Expand Advanced properties for permissions, ownership, filesystem, image dimensions and embedded metadata when available through ExifTool. |
+| File location | ✅ | Location shows the containing folder. Use the copy button to copy its full path. |
 | Creation/modification information | ✅ | Modified and created timestamps are displayed; unsupported creation time is shown as unavailable. |
 | Folder size | ✅ | Directory contents are scanned in the background and file sizes are summed recursively. |
 | Owner and group | ✅ | User and group names are shown, with numeric IDs when names cannot be resolved. |

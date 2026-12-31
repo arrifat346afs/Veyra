@@ -61,14 +61,7 @@ pub struct MainWindow {
     pub(crate) file_dialog: Option<crate::context_menu::dialog::Dialog>,
     pub(crate) connect_dialog: Option<crate::places::ConnectDialog>,
     pub(crate) place_busy: bool,
-    pub(crate) properties_dialog: Option<PathBuf>,
-    pub(crate) properties_image_details: bool,
-    pub(crate) properties_metadata: Option<Vec<crate::properties::image_metadata::Section>>,
-    pub(crate) properties_metadata_loading: bool,
-    pub(crate) properties_metadata_error: Option<String>,
-    pub(crate) properties_folder_size: Option<u64>,
-    pub(crate) properties_filesystem: Option<(String, u64, u64)>,
-    pub(crate) properties_error: Option<String>,
+    pub(crate) properties_dialog: Option<crate::properties::Dialog>,
     pub(crate) file_operation_busy: bool,
     pub(crate) file_operation_progress: Option<FileOperationProgress>,
     pub(crate) undo_history: Vec<crate::context_menu::files::HistoryRecord>,
@@ -255,7 +248,7 @@ impl MainWindow {
                 let menu_appearance_sliders = crate::settings::context_menu_appearance::create(&preferences,cx);
                 let theme_watch = crate::settings::theme_watch::start(cx);
                 let directory_watch = super::directory_watch::start(cx);
-                Self { split_view, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), thumbnail_cache:Default::default(), google_drive:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, connect_dialog:None, place_busy:false, properties_dialog:None, properties_image_details:false, properties_metadata:None, properties_metadata_loading:false, properties_metadata_error:None, properties_folder_size:None, properties_filesystem:None, properties_error:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, animate_directory: true, selection, pending_reveal, settings_sliders, menu_appearance_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
+                Self { split_view, quick_preview:Default::default(), application_chooser:None, portal_settings:Default::default(), thumbnail_cache:Default::default(), google_drive:Default::default(), picker, _theme_watch:theme_watch, _directory_watch:directory_watch, theme_error:None, batch_rename:None, file_dialog:None, connect_dialog:None, place_busy:false, properties_dialog:None, file_operation_busy:false, file_operation_progress:None, undo_history:vec![], redo_history:vec![], cut_clipboard:None, path_bar, thumbnail_generation: 0, animate_directory: true, selection, pending_reveal, settings_sliders, menu_appearance_sliders, settings_window:None,settings_page:0,settings_search,settings_error,
                     focus, current_dir: current_dir.clone(), entries, error, search, search_results:vec![], search_request:0, back_history: vec![], forward_history: vec![], tabs, list_view: preferences.list_view, column_view: preferences.column_view, column_paths: vec![current_dir], expanded_folders: HashMap::new(), view_menu_open:false, reverse_sort: preferences.reverse_sort, show_sidebar: preferences.show_sidebar, show_hidden, custom_theme_path, preferences }
             });
             if let Some(path) = properties {
@@ -591,7 +584,7 @@ impl Render for MainWindow {
         }
         if let Some(error) = crate::settings::google_drive::error_view(self, cx) { root = root.child(error); }
         if self.file_dialog.is_some() { root = root.child(crate::context_menu::dialog::view(self,cx)); }
-        if let Some(path) = self.properties_dialog.clone() { root = root.child(crate::properties::view(&path,self,cx)); }
+        if let Some(dialog) = &self.properties_dialog { root = root.child(dialog.view(self.thumbnail_generation, cx)); }
         if self.batch_rename.is_some() { root = root.child(crate::batch_rename::view(self,cx)); }
         if self.application_chooser.is_some() {root=root.child(crate::context_menu::application_chooser::view(self,cx));}
         if self.picker.is_none() && self.file_dialog.is_none() && self.properties_dialog.is_none()

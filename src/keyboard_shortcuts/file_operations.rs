@@ -39,16 +39,7 @@ pub(super) fn handle(
     }
     if state.properties_dialog.is_some() {
         if event.keystroke.key == "escape" {
-            state.properties_dialog = None;
-            state.properties_image_details = false;
-            state.properties_metadata = None;
-            state.properties_metadata_error = None;
-            state.properties_folder_size = None;
-            state.properties_filesystem = None;
-            state.properties_error = None;
-            state.properties_metadata_loading = false;
-            state.focus.focus(window, cx);
-            cx.notify();
+            crate::properties::close(state, window, cx);
             cx.stop_propagation();
         }
         return true;
