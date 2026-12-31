@@ -38,6 +38,19 @@ pub enum Content {
     },
 }
 
+pub(crate) fn rotated_png(path: &Path, turns: u8) -> image::ImageResult<Vec<u8>> {
+    let source = image::open(path)?;
+    let rotated = match turns {
+        1 => source.rotate90(),
+        2 => source.rotate180(),
+        3 => source.rotate270(),
+        _ => unreachable!("original orientation uses the source file"),
+    };
+    let mut output = std::io::Cursor::new(Vec::new());
+    rotated.write_to(&mut output, image::ImageFormat::Png)?;
+    Ok(output.into_inner())
+}
+
 pub fn prepare(path: &Path) -> Result<Content, String> {
     let resolved = path.canonicalize().map_err(|e| e.to_string())?;
     let path = resolved.as_path();
@@ -86,7 +99,7 @@ pub fn prepare(path: &Path) -> Result<Content, String> {
         return Ok(Content::Image {
             path: path.to_owned(),
             _files: None,
-            description: format!("{} × {} pixels", dimensions.0, dimensions.1),
+            description: format!("{} image · {} × {}", extension.to_ascii_uppercase(), dimensions.0, dimensions.1),
         });
     }
     if mime.type_() == mime_guess::mime::AUDIO {

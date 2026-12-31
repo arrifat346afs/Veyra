@@ -25,7 +25,7 @@ pub fn row(current_dir: &std::path::Path, cx: &mut Context<MainWindow>) -> impl 
     let foreground = palette.foreground;
     div().id("place-file-system").h(px(48.)).flex_shrink_0().w_full().flex().items_center()
         .gap(px(12.)).px(px(14.)).rounded(cx.theme().radius).text_color(foreground).cursor_pointer()
-        .when(selected, |row| row.bg(palette.primary.opacity(0.22)))
+        .when(selected, |row| super::selected_row(row, palette.primary))
         .hover(|style| style.bg(if selected {palette.primary.opacity(0.28)} else {palette.primary.opacity(0.14)}))
         .on_click(cx.listener(move |state, _, window, cx| state.navigate_to(path.clone(), window, cx)))
         .child(div().w(px(20.)).text_color(palette.primary).child(Icon::new(IconName::HardDrive).size(px(18.))))

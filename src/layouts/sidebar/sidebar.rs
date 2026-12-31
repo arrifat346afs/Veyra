@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use gpui_kit::{div, px, Context, ExternalPaths, IntoElement, ParentElement, Styled, WeakEntity};
+use gpui_kit::{div, px, Context, IntoElement, ParentElement, Styled, WeakEntity};
 use gpui_kit::prelude::*;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::component::menu::{ContextMenuExt, PopupMenuItem};
@@ -52,7 +52,10 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
     for place in mounted_locations {
         let key = crate::places::place_key(&place);
         let label = crate::places::place_name(&place);
-        places.push((key, label, crate::places::place_row(place, highlighted, cx)));
+        let row = div().w_full().rounded(cx.theme().radius)
+            .when(place.path().is_some(), |row| super::drops::highlight(row, cx.theme().primary))
+            .child(crate::places::place_row(place, highlighted, cx));
+        places.push((key, label, row.into_any_element()));
     }
     if let Some(place) = crate::settings::google_drive::sidebar_place(highlighted, cx) {
         places.push(place);
@@ -71,14 +74,7 @@ pub fn sidebar(current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoEle
 
     div().id("bookmark-drop-target").w(px(WIDTH)).flex_shrink_0().h_full().flex().flex_col().gap(px(4.0)).overflow_y_scroll()
         .px(px(12.0)).pb(px(12.0))
-        .drag_over::<crate::components::folder_drag::FolderDrag>(|style, _, _, cx| {
-            style.bg(cx.theme().primary.opacity(0.12))
-        })
-        .on_drop(cx.listener(|state, drag: &crate::components::folder_drag::FolderDrag, window, cx| {
-            if drag.paths.len() == 1 && drag.paths[0].is_dir() {
-                crate::context_menu::actions::bookmark(&drag.paths[0], state, window, cx);
-            }
-        }))
+        .map(|sidebar| super::drops::bookmark_area(sidebar, cx))
         .children(places)
 }
 
@@ -97,7 +93,6 @@ mod tests {
 
 fn bookmark_row(bookmark: bookmarks::Bookmark, current_dir: &Path, order: &[String], cx: &mut Context<MainWindow>) -> impl IntoElement {
     let target = bookmark.path.clone();
-    let drop_destination = bookmark.path.clone();
     let remove_target = bookmark.path.clone();
     let hover_group = format!("bookmark-row-{}", bookmark.path.display());
     let selected = current_dir == &bookmark.path;
@@ -105,16 +100,14 @@ fn bookmark_row(bookmark: bookmarks::Bookmark, current_dir: &Path, order: &[Stri
     let foreground = palette.foreground;
     div().h(px(42.)).flex_shrink_0().w_full().flex().items_center().rounded(cx.theme().radius)
         .group(hover_group.clone()).text_color(foreground)
-        .when(selected, |row| row.bg(palette.primary.opacity(0.22)))
+        .map(|row| super::drops::place(row, &bookmark.path, cx))
+        .when(selected, |row| super::selected_row(row, palette.primary))
         .hover(|style| style.bg(if selected {palette.primary.opacity(0.28)} else {palette.primary.opacity(0.14)}))
         .child(div().id(format!("bookmark-{}", bookmark.path.display())).flex_1().h_full()
             .flex().items_center().gap(px(12.)).px(px(14.)).cursor_pointer()
-            .hover(|style| style.text_color(if selected {foreground} else {palette.primary}))
+            .hover(|style| style.text_color(palette.primary))
             .on_click(cx.listener(move |this, _, window, cx| this.navigate_to(target.clone(), window, cx)))
-            .on_drop(cx.listener(move |state, paths: &ExternalPaths, window, cx| {
-                crate::context_menu::actions::copy_paths_to(paths.paths().to_vec(), drop_destination.clone(), state, window, cx);
-            }))
-            .child(div().w(px(20.)).text_color(if selected {foreground} else {palette.primary})
+            .child(div().w(px(20.)).text_color(palette.primary)
                 .child(crate::components::folder_icon::view_for_folder(PathBuf::new(), &bookmark.path, 18., cx)))
             .child(div().text_ellipsis().child(bookmark.name)))
         .child(div().id(format!("remove-{}", bookmark.path.display())).w(px(36.)).h_full()
@@ -134,9 +127,6 @@ fn bookmark_row(bookmark: bookmarks::Bookmark, current_dir: &Path, order: &[Stri
 /// Render one built-in location with a shared shape and navigation behavior.
 fn location_row(label: &'static str, icon: IconName, path: PathBuf,
                 current_dir: &Path, cx: &mut Context<MainWindow>) -> impl IntoElement {
-    let external_drop_destination = path.clone();
-    let internal_drop_destination = path.clone();
-    let is_trash = crate::services::trash::is_trash_location(&path);
     let selected = current_dir == path;
     let palette = cx.theme().clone();
     let foreground = palette.foreground;
@@ -144,27 +134,12 @@ fn location_row(label: &'static str, icon: IconName, path: PathBuf,
     div().id(format!("place-{label}")).h(px(42.0)).flex_shrink_0().w_full().flex().items_center()
         .gap(px(12.0)).px(px(14.0)).rounded(cx.theme().radius)
         .text_color(foreground).cursor_pointer()
-        .when(selected, |row| row.bg(palette.primary.opacity(0.22)))
+        .when(selected, |row| super::selected_row(row, palette.primary))
         .hover(|style| style.bg(if selected {palette.primary.opacity(0.28)} else {palette.primary.opacity(0.14)})
-            .text_color(if selected {foreground} else {palette.primary}))
+            .text_color(palette.primary))
+        .map(|row| super::drops::place(row, &path, cx))
         .on_click(cx.listener(move |this, _, window, cx| this.navigate_to(path.clone(), window, cx)))
-        .on_drop(cx.listener(move |state, paths: &ExternalPaths, window, cx| {
-            if is_trash {
-                state.selection.selected = paths.paths().iter().cloned().collect();
-                crate::context_menu::actions::run(crate::context_menu::actions::Command::Trash, state, window, cx);
-            } else {
-                crate::context_menu::actions::copy_paths_to(paths.paths().to_vec(), external_drop_destination.clone(), state, window, cx);
-            }
-        }))
-        .on_drop(cx.listener(move |state, drag: &crate::components::folder_drag::FolderDrag, window, cx| {
-            if is_trash {
-                state.selection.selected = drag.paths.iter().cloned().collect();
-                crate::context_menu::actions::run(crate::context_menu::actions::Command::Trash, state, window, cx);
-            } else {
-                crate::context_menu::actions::move_paths_to(drag.paths.clone(), internal_drop_destination.clone(), state, window, cx);
-            }
-        }))
-        .child(div().w(px(20.0)).text_color(if selected {foreground} else {palette.primary})
+        .child(div().w(px(20.0)).text_color(palette.primary)
             .child(Icon::new(icon).size(px(18.0))))
         .child(div().text_ellipsis().child(label))
         .context_menu(sidebar_menu(menu_path, false, Vec::new(), cx.entity().downgrade()))

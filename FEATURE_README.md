@@ -20,7 +20,7 @@ Pacman installations check GitHub for a newer stable Veyra release at startup an
 | Permanent deletion | ✅ | Confirmation before deletion. |
 | Undo and redo | ✅ | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z and toolbar buttons reverse/replay create, rename, batch rename, links, copy/paste, moves, trash/restore, conflict replacements, archive creation and extraction. Permanent deletion and emptying Trash remain irreversible. |
 | Create symbolic links | ✅ | Paste as link and a selected-item link wizard with a custom destination name. |
-| Drag and drop | ✅ | Internal moves, native file-URI drops into the pane/folders/sidebar places, outbound single- or multi-selection file drags, and folder bookmarking are supported. File previews follow below and to the right of the pointer. External drops copy; internal drags move. |
+| Drag and drop | ✅ | Only the sidebar drop target is outlined, in red for Trash. Drop files on a sidebar folder or bookmark to move them there. Drop a folder on empty sidebar space to bookmark it. External file-URI drops into the pane, folders, or sidebar folders copy instead. Single- and multi-selection drags work across apps. File previews follow below and to the right of the pointer. |
 | File operation progress | ✅ | Long-running operations report completed/total items and the current item name, including copy, move, trash, restore, delete, batch rename, and empty Trash. |
 | File conflict handling | ✅ | Copy and move conflicts offer Replace, Skip, Keep Both, or Cancel. Same-folder copies automatically create numbered duplicates; replace keeps the previous item in Trash for undo. |
 
@@ -59,9 +59,9 @@ To undo, restore your MIME associations and remove only the Veyra user service f
 
 | Feature | Status | Notes |
 |---|---|---|
-| Home and standard folders | ✅ | Home, Desktop, Documents, Downloads, Pictures, Music, Videos, and filesystem root. |
+| Home and standard folders | ✅ | Home, Desktop, Documents, Downloads, Pictures, Music, Videos, and filesystem root. Selection highlights the row and uses the theme’s primary color for its label without changing the icon color. |
 | Custom bookmarks | ✅ | Persistent app-owned bookmarks with theme-accent folder icons; first run can import GTK bookmarks. |
-| Add bookmarks | ✅ | Context menu or drag a folder to the sidebar. |
+| Add bookmarks | ✅ | Context menu or drag a folder to empty space in the sidebar. |
 | Remove bookmarks | ✅ | Remove control appears when hovering over a bookmark row. |
 | Open sidebar locations in a new tab or window | ✅ | Right-click a place or bookmark to open it in a new tab or window. |
 | Rename bookmarks | ✅ | Rename from a bookmark's context menu; custom names persist with the bookmark. |
@@ -166,8 +166,8 @@ Search operators can be combined, for example `invoice type:pdf modified:30d`. C
 | Video thumbnails | ✅ | Generates a video frame directly with FFmpeg; installed desktop thumbnailers remain a fallback. |
 | Document thumbnails | ✅ | Generates the first PDF page with Poppler and Office document pages with LibreOffice; installed desktop thumbnailers handle additional formats. |
 | Thumbnail caching | ✅ | Veyra cache under the XDG cache directory; clear generated previews from Behaviour settings. |
-| Quick preview | ✅ | Space opens Veyra's built-in preview; left and right arrows select adjacent files and update the preview. |
-| Image preview | ✅ | Veyra Quick Preview, with zoom. |
+| Quick preview | ✅ | Space opens a borderless preview that follows the file manager’s corner radius and opacity settings. Includes file information, Open file, a position counter and fullscreen. Browse using the side arrows or Left/Right keys. Space or Escape closes it. |
+| Image preview | ✅ | Fit, zoom presets, and rotation in Quick Preview. Rotating the preview leaves the original unchanged. |
 | PDF preview | ✅ | Multi-page preview uses Poppler when installed. |
 | Text preview | ✅ | Read-only, bounded text preview. |
 | Audio preview | ✅ | Space-bar preview identifies audio files and offers playback in the system's associated media application. |

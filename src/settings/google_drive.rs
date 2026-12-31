@@ -267,7 +267,7 @@ pub fn sidebar_place(
         .px(px(12.))
         .rounded(palette.radius)
         .cursor_pointer()
-        .when(selected, |row| row.bg(palette.primary.opacity(0.22)))
+        .when(selected, |row| crate::layouts::sidebar::selected_row(row, palette.primary))
         .hover(|row| row.bg(palette.primary.opacity(0.14)))
         .on_click(cx.listener(move |state, _, window, cx| {
             if mounted() {

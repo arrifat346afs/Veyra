@@ -1,5 +1,6 @@
 //! Veyra-owned Quick Preview window for every supported content type.
 use super::MainWindow;
+mod controls;
 use crate::services::quick_preview::{self, Content};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
@@ -7,6 +8,7 @@ use gpui_kit::{
     *,
 };
 use std::path::PathBuf;
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct State {
@@ -40,7 +42,9 @@ pub fn toggle(state: &mut MainWindow, _window: &mut Window, cx: &mut Context<Mai
             return;
         };
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::centered(size(px(900.), px(700.)), cx)),
+            window_bounds: Some(WindowBounds::centered(size(px(1120.), px(780.)), cx)),
+            titlebar: None,
+            window_background: WindowBackgroundAppearance::Transparent,
             window_min_size: Some(size(px(440.), px(340.))),
             kind: WindowKind::Floating,
             app_id: Some("veyra-preview".into()),
@@ -68,16 +72,20 @@ pub fn toggle(state: &mut MainWindow, _window: &mut Window, cx: &mut Context<Mai
                     page_image: None,
                     page: 1,
                     zoom: 1.,
+                    rotation: 0,
+                    rotated: None,
+                    info: false,
                     busy: true,
                     error: None,
                     focus,
+                    _changed: cx.observe(&preview_owner, |_, _, cx| cx.notify()),
                     _released: released,
                     _task: None,
                 };
                 preview.load(cx);
                 preview
             });
-            cx.new(|cx| gpui_kit::base::Root::new(view, window, cx))
+            cx.new(|cx| gpui_kit::base::Root::new(view, window, cx).bg(transparent_black()))
         });
         let _ = owner.update(cx, |state, cx| {
             state.quick_preview.opening = false;
@@ -99,9 +107,13 @@ struct QuickPreview {
     page_image: Option<PathBuf>,
     page: u32,
     zoom: f32,
+    rotation: u8,
+    rotated: Option<Arc<Image>>,
+    info: bool,
     busy: bool,
     error: Option<String>,
     focus: FocusHandle,
+    _changed: Subscription,
     _released: Subscription,
     _task: Option<Task<()>>,
 }
@@ -111,6 +123,9 @@ impl QuickPreview {
         self.content = None;
         self.page_image = None;
         self.page = 1;
+        self.zoom = 1.;
+        self.rotation = 0;
+        self.rotated = None;
         self.busy = true;
         self.error = None;
         self.load(cx);
@@ -174,35 +189,53 @@ impl QuickPreview {
             });
         }));
     }
+    fn rotate(&mut self, cx: &mut Context<Self>) {
+        let turns = (self.rotation + 1) % 4;
+        self.error = None;
+        cx.notify();
+        if turns == 0 {
+            self.rotation = 0;
+            self.rotated = None;
+            return;
+        }
+        let path = self.path.clone();
+        self.busy = true;
+        let task = cx.background_executor().spawn(async move {
+            quick_preview::rotated_png(&path, turns)
+                .map(|bytes| Arc::new(Image::from_bytes(ImageFormat::Png, bytes)))
+        });
+        self._task = Some(cx.spawn(async move |view, cx| {
+            let result = task.await;
+            let _ = view.update(cx, |view, cx| {
+                view.busy = false;
+                match result {
+                    Ok(image) => {
+                        view.rotated = Some(image);
+                        view.rotation = turns;
+                    }
+                    Err(error) => view.error = Some(error.to_string()),
+                }
+                cx.notify();
+            });
+        }));
+    }
+
     fn zoom(&mut self, factor: f32, cx: &mut Context<Self>) {
         self.zoom = (self.zoom * factor).clamp(0.25, 4.);
         cx.notify();
     }
 }
-/// Use the same raised foreground surface as the file manager's controls.
-fn preview_button(id: &'static str, cx: &App) -> Button {
-    let palette = cx.theme();
-    Button::new(id)
-        .custom(
-            ButtonCustomVariant::new(cx)
-                .color(palette.muted)
-                .foreground(palette.foreground)
-                .hover(palette.list_hover)
-                .active(palette.muted)
-                .shadow(false),
-        )
-        .border_0()
-        .rounded(palette.radius)
-}
-
 impl Render for QuickPreview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.theme().clone();
-        let path = self.path.clone();
-        let pages = match &self.content {
-            Some(Content::Document { document, .. }) => document.pages,
-            _ => 1,
+        let Some(owner) = self.owner.upgrade() else {
+            window.remove_window();
+            return div().into_any_element();
         };
+        let state = owner.read(cx);
+        let (index, count) = self.position(state);
+        let window_alpha = state.preferences.window_alpha();
+        let foreground_alpha = state.preferences.foreground_alpha();
         let description = match &self.content {
             Some(Content::Image { description, .. })
             | Some(Content::Video { description, .. })
@@ -213,19 +246,39 @@ impl Render for QuickPreview {
         };
         let body = if let Some(Content::Audio { description }) = &self.content {
             let play_path = self.path.clone();
-            div().flex_1().flex().flex_col().items_center().justify_center().gap(px(16.))
-                .child(div().text_size(px(15.)).text_color(palette.muted_foreground).child(description.clone()))
-                .child(preview_button("preview-play-audio", cx).label("Play audio")
-                    .on_click(move |_, _, _| { if let Err(error) = crate::services::applications::open_default(&play_path) { eprintln!("Could not open file: {error}"); } }))
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(16.))
+                .child(
+                    div()
+                        .text_size(px(15.))
+                        .text_color(palette.muted_foreground)
+                        .child(description.clone()),
+                )
+                .child(
+                    Button::new("preview-play-audio")
+                        .primary()
+                        .label("Play audio")
+                        .on_click(move |_, _, _| {
+                            if let Err(error) =
+                                crate::services::applications::open_default(&play_path)
+                            {
+                                eprintln!("Could not open file: {error}");
+                            }
+                        }),
+                )
                 .into_any_element()
         } else if let Some(image) = &self.page_image {
-            let width = (f32::from(window.viewport_size().width) - 40.).max(200.);
-            let height = (f32::from(window.viewport_size().height) - 124.).max(140.);
+            let width = (f32::from(window.viewport_size().width) - 144.).max(1.);
+            let height = (f32::from(window.viewport_size().height) - 176.).max(1.);
             let image_width = width * self.zoom;
             let image_height = height * self.zoom;
             div()
                 .id("preview-image-scroll")
-                .px(px(20.))
                 .flex_1()
                 .min_h(px(0.))
                 .min_w(px(0.))
@@ -238,7 +291,9 @@ impl Render for QuickPreview {
                         .items_center()
                         .justify_center()
                         .child(
-                            img(image.clone())
+                            self.rotated
+                                .as_ref()
+                                .map_or_else(|| img(image.clone()), |data| img(data.clone()))
                                 .w(px(image_width))
                                 .h(px(image_height))
                                 .flex_shrink_0()
@@ -278,179 +333,73 @@ impl Render for QuickPreview {
         };
         crate::animations::fade_slide_in(
             div()
-            .id("veyra-quick-preview")
-            .relative()
-            .track_focus(&self.focus)
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(palette.background)
-            .text_color(palette.foreground)
-            .capture_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| {
-                if event.keystroke.modifiers != Modifiers::default() {
-                    return;
-                }
-                match event.keystroke.key.as_str() {
-                    "space" | "escape" => {
-                        if !event.is_held {
-                            window.remove_window();
-                        }
-                        cx.stop_propagation();
+                .id("veyra-quick-preview")
+                .relative()
+                .track_focus(&self.focus)
+                .size_full()
+                .flex()
+                .flex_col()
+                .bg(palette.muted.opacity(window_alpha))
+                .rounded(palette.radius)
+                .overflow_hidden()
+                .text_color(palette.foreground)
+                .capture_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| {
+                    if event.keystroke.modifiers != Modifiers::default() {
+                        return;
                     }
-                    "left" | "right" => {
-                        let direction = if event.keystroke.key == "left" { -1isize } else { 1 };
-                        let current = view.path.clone();
-                        let next = view.owner.update(cx, |state, cx| {
-                            let visible = &state.selection.visible;
-                            let index = visible.iter().position(|path| path == &current)?;
-                            let next = index.checked_add_signed(direction)?;
-                            let path = visible.get(next)?.clone();
-                            state.selection.select_path(&path);
-                            cx.notify();
-                            Some(path)
-                        });
-                        if let Ok(Some(path)) = next {
-                            view.load_path(path, cx);
+                    match event.keystroke.key.as_str() {
+                        "space" | "escape" => {
+                            if !event.is_held {
+                                window.remove_window();
+                            }
+                            cx.stop_propagation();
                         }
-                        cx.stop_propagation();
+                        "left" | "right" => {
+                            view.step(
+                                if event.keystroke.key == "left" { -1 } else { 1 },
+                                window,
+                                cx,
+                            );
+                            cx.stop_propagation();
+                        }
+                        _ => {}
                     }
-                    _ => {}
-                }
-            })),
+                })),
             "quick-preview-enter",
             crate::animations::PREVIEW,
             4.,
             cx,
         )
-            .child(
-                div()
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .px(px(20.))
-                    .py(px(14.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.))
-                            .flex()
-                            .flex_col()
-                            .gap(px(3.))
-                            .child(
-                                div().text_size(px(14.)).text_ellipsis().child(
-                                    self.path
-                                        .file_name()
-                                        .unwrap_or_default()
-                                        .to_string_lossy()
-                                        .to_string(),
-                                ),
-                            )
-                            .when(!description.is_empty(), |title| {
-                                title.child(
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(palette.muted_foreground)
-                                        .text_ellipsis()
-                                        .child(description.to_owned()),
-                                )
-                            }),
-                    )
-                    .child(
-                        preview_button("open-preview-original", cx)
-                            .label("Open file")
-                            .on_click(move |_, _, _| { if let Err(error) = crate::services::applications::open_default(&path) { eprintln!("Could not open file: {error}"); } }),
-                    )
-                    .when(matches!(self.content.as_ref(), Some(Content::Video { .. })), |header| {
-                        let play_path = self.path.clone();
-                        header.child(preview_button("preview-play-video", cx).label("Play video")
-                            .on_click(move |_, _, _| { if let Err(error) = crate::services::applications::open_default(&play_path) { eprintln!("Could not open file: {error}"); } }))
-                    })
-                    .child(
-                        preview_button("close-preview", cx)
-                            .label("Close")
-                            .on_click(|_, window, _| window.remove_window()),
-                    ),
-            )
-            .children(self.error.as_ref().map(|error| {
-                div()
-                    .flex_shrink_0()
-                    .p(px(12.))
-                    .text_size(px(13.))
-                    .text_color(palette.danger)
-                    .child(error.clone())
-            }))
-            .child(body)
-            .when(self.page_image.is_some() || self.busy, |view| {
-                view.child(
+        .child(self.header(description, window, cx))
+        .children(self.error.as_ref().map(|error| {
+            div()
+                .flex_shrink_0()
+                .p(px(12.))
+                .text_size(px(13.))
+                .text_color(palette.danger)
+                .child(error.clone())
+        }))
+        .child(
+            div()
+                .flex_1()
+                .min_h(px(0.))
+                .flex()
+                .items_center()
+                .py(px(16.))
+                .child(self.arrow(-1, index == 0, cx))
+                .child(
                     div()
-                        .flex_shrink_0()
-                        .h(px(54.))
-                        .px(px(20.))
-                        .pb(px(12.))
+                        .h_full()
+                        .flex_1()
+                        .min_w(px(0.))
                         .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .when(
-                            matches!(self.content, Some(Content::Document { .. })),
-                            |bar| {
-                                bar.child(
-                                    preview_button("preview-previous-page", cx)
-                                        .label("Previous")
-                                        .disabled(self.page <= 1 || self.busy)
-                                        .on_click(cx.listener(|view, _, _, cx| {
-                                            view.page(view.page.saturating_sub(1), cx)
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(12.))
-                                        .child(format!("Page {} of {}", self.page, pages)),
-                                )
-                                .child(
-                                    preview_button("preview-next-page", cx)
-                                        .label("Next")
-                                        .disabled(self.page >= pages || self.busy)
-                                        .on_click(cx.listener(|view, _, _, cx| {
-                                            view.page(view.page + 1, cx)
-                                        })),
-                                )
-                            },
-                        )
-                        .child(div().flex_1())
-                        .when(self.page_image.is_some(), |bar| {
-                            bar.child(
-                                preview_button("preview-zoom-out", cx)
-                                    .label("−")
-                                    .disabled(self.zoom <= 0.25)
-                                    .on_click(
-                                        cx.listener(|view, _, _, cx| view.zoom(1. / 1.25, cx)),
-                                    ),
-                            )
-                            .child(
-                                preview_button("preview-fit", cx)
-                                    .label(format!("{}% · Fit", (self.zoom * 100.).round() as u32))
-                                    .on_click(cx.listener(|view, _, _, cx| {
-                                        view.zoom = 1.;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                preview_button("preview-zoom-in", cx)
-                                    .label("+")
-                                    .disabled(self.zoom >= 4.)
-                                    .on_click(cx.listener(|view, _, _, cx| view.zoom(1.25, cx))),
-                            )
-                        })
-                        .when(self.busy, |bar| {
-                            bar.child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.muted_foreground)
-                                    .child("Loading…"),
-                            )
-                        }),
+                        .overflow_hidden()
+                        .child(body),
                 )
-            })
+                .child(self.arrow(1, index + 1 >= count, cx)),
+        )
+        .child(self.footer(index, count, foreground_alpha, window, cx))
+        .when(self.info, |root| root.child(self.details(description, cx)))
+        .into_any_element()
     }
 }
